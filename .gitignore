@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+coverage.xml
+.DS_Store
+
+# 저작권 원문 PDF·전자책 격리 (SWEBOK / PMBOK 원문 파일 커밋 금지)
+raw/
+*.pdf
+*.epub

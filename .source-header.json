@@ -1,0 +1,4 @@
+{
+  "include": ["cli-audit.py", "tests/**", "docs/**", "templates/**", "README.md"],
+  "exclude": ["raw/**", "backlog/**"]
+}
