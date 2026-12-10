@@ -1,6 +1,6 @@
 ---
 title: engineering-baselines
-description: SWEBOK v4.0 · PMBOK 8th · CLI 표준 10선 엔지니어링 기준서 및 결정론적 CLI 계약 감사 도구(cli-audit)
+description: SWEBOK Guide V4.0a(411p) · PMBOK Guide 8th Edition(335p) 원서 기반 공학 문서 및 CLI 표준 10선 · 결정론적 CLI 계약 감사기(cli-audit)
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
@@ -10,7 +10,7 @@ updated_date: '2026-12-10'
 
 # engineering-baselines
 
-소프트웨어 공학 지식체계(**SWEBOK v4.0**), 프로젝트 관리 표준(**PMBOK Guide 8th Edition**), 그리고 사람·파이프·AI 에이전트가 함께 쓰는 **CLI 표준 10선**을 단일 Git 저장소로 체계화하고, 실제 CLI 도구의 블랙박스 계약을 기계적으로 감사하는 무의존성 Python CLI(**`cli-audit`**)를 제공하는 기준잡기(Engineering Baselines) 저장소입니다.
+실제 보유 원서 두 권(**`SWEBOK® Guide V4.0a`**, 411쪽 · **`PMBOK® Guide 8th Edition`**, 335쪽)의 1차 목차·장절·표·프로세스를 직접 추출·대조해 정리한 소프트웨어 공학·프로젝트 관리 문서와, 사람·파이프·AI 에이전트가 함께 쓰는 **CLI 표준 10선** 및 블랙박스 CLI 계약 감사 도구(**`cli-audit`**)를 함께 관리하는 엔지니어링 기준잡기 저장소입니다.
 
 ---
 
@@ -18,57 +18,66 @@ updated_date: '2026-12-10'
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **1. 왜 필요한가 (`Why`)** | 저장소와 자체 CLI 도구가 늘어나면서 *“공학 프로세스의 완료 기준은 무엇인가(SWEBOK)”, “범위·일정·리스크·가치 거버넌스는 어떻게 잡는가(PMBOK)”, “모든 CLI가 지켜야 할 최소 계약은 무엇인가(CLI 표준)”*가 개별 저장소마다 흩어지면 기준이 표류합니다. 이를 단일 기준 원장(Baseline SSOT)과 자동 감사 도구로 고정합니다. |
-| **2. 어떻게 동작하는가 (`How`)** | ① **기준서 계층 (`docs/`, `templates/`)**: SWEBOK v4.0(18개 지식 영역 · 생명주기 품질 게이트), PMBOK 8th(6개 핵심 원칙 · 7개 성과 도메인 · `Backlog.md`/ADR 매핑 · 프로젝트 헌장 템플릿), CLI 표준 10선(POSIX·GNU·clig.dev·12-Factor·XDG·NO_COLOR·sysexits·RFC 2119·SemVer·Agent-Ergonomic CLI 규격)을 구조화합니다.<br>② **실행 검증 계층 (`cli-audit.py`)**: 시스템 Python 3.9 표준 라이브러리만으로 대상 CLI를 블랙박스 실행해 `--help`(`CLI-01`), `--version`(`CLI-02`), `NO_COLOR=1` ANSI 누출(`CLI-03`), 잘못된 인자 비-0 종료·Traceback 미노출(`CLI-04`), 실행 권한(`CLI-05`)을 결정론적으로 판정하고 사람용 표 또는 `--json` 리포트를 출력합니다. |
-| **3. 무엇으로 확인하는가 (`Verify`)** | • `/usr/bin/python3 -m py_compile cli-audit.py tests/test_cli_audit.py` (Python 3.9 호환)<br>• `/usr/bin/python3 -m unittest discover -s tests -v` (정상·위반 모의 CLI + `cli-audit` 자기 감사 전수 통과)<br>• `ruff check cli-audit.py tests/test_cli_audit.py` & `source-header lint --strict .`<br>• 전 공식 참조 URL 라이브 HTTP 검증(`BROKEN=0`) 및 실제 `~/githubs/bin/*` CLI 대상 `cli-audit` 실측 실행 |
-| **4. 적용 경계 및 한계 (`Limit`)** | • **저작권 엄수**: IEEE SWEBOK v4.0 및 PMI PMBOK 8th의 저작권 보호 PDF/EPUB 원문은 절대 커밋하지 않으며(`.gitignore`로 `raw/`, `*.pdf`, `*.epub` 영구 격리), 공식 출처 링크와 독자 작성 기준·체크리스트·매핑만 수록합니다.<br>• **`cli-audit` 범위**: 부작용이 없는 안전한 블랙박스 호출(`--help`, `--version`, 미지원 플래그)만 수행합니다. 쓰기 서브커맨드의 멱등성·`--dry-run` 의미 검증은 각 도구의 단위/통합 테스트 책임입니다. |
+| **1. 왜 필요한가 (`Why`)** | 다수 저장소와 자체 CLI(`~/githubs/bin/*`)를 운영할 때 *"소프트웨어 공학 완료 기준은 무엇인가(SWEBOK)"*, *"범위·일정·리스크·AI 거버넌스는 어떻게 통제하는가(PMBOK)"*, *"모든 CLI가 지켜야 할 최소 인터페이스는 무엇인가(CLI 표준)"*를 기억이나 관성에 맡기면 기준이 표류합니다. 실제 보유 원서 2권(`raw/swebok-v4.pdf`, `raw/PMBOK-8th.pdf`)과 국제 CLI 표준을 단일 기준 원장과 자동 감사기로 고정합니다. |
+| **2. 어떻게 동작하는가 (`How`)** | ① **원서 기반 공학 문서 (`docs/swebok-v4/`, `docs/pmbok-8th/`, `templates/`)**: 로컬 `raw/`에 배치한 두 원서 PDF에서 `pdftotext` 및 `doctree ocr`(Apple Vision)로 실제 판권지·18개 KA 장절·Appendix B 국제표준·`Table 2-1`(40개 프로세스 매트릭스)·`Table 4-1`(헌장 12요소/범위 4요소)·`Figure 4-5`(RBS)·`Appendix X3`(AI 3단계)를 직접 추출·대조해 문서화합니다.<br>② **CLI 표준 10선 & 실행 검증 (`docs/cli-standards/`, `cli-audit.py`)**: POSIX·GNU·`clig.dev`·`12-Factor`·`XDG`·`NO_COLOR`·`sysexits`·`RFC 2119`·`SemVer`·Agent-Ergonomic 규격을 정리하고, Python 3.9 표준 라이브러리 기반 `cli-audit.py`가 대상 CLI를 블랙박스 실행해 `CLI-01 ~ CLI-05`를 판정합니다. |
+| **3. 무엇으로 확인하는가 (`Verify`)** | • 두 원서 로컬 파일 SHA-256 검증(`swebok-v4.pdf`: `0c9db4da0b24...`, `PMBOK-8th.pdf`: `11aeba538850...` — Google Drive `drive:072` 동일 원본) 및 `.gitignore` 격리 확인<br>• `/usr/bin/python3 -m py_compile cli-audit.py tests/test_cli_audit.py` & `/usr/bin/python3 -m unittest discover -s tests -v` (`11/11` 통과)<br>• `ruff check` & `source-header lint --strict .` `0건` 위반<br>• 공식 참조 URL `17/17` 라이브 HTTP 검증(`BROKEN=0`) 및 실전 워크스페이스 CLI 감사(`cli-audit`, `req-lint`, `doctree`, `source-header`) |
+| **4. 적용 경계 및 한계 (`Limit`)** | • **저작권 엄수**: IEEE SWEBOK V4.0a 및 PMI PMBOK 8th 원본 PDF는 로컬 `dev-tools/engineering-baselines/raw/`에만 배치하며, `.gitignore`로 `raw/`, `*.pdf`, `*.epub`을 영구 제외해 공개 GitHub로 절대 업로드하지 않습니다. 공개 문서는 원서 본문 복제 없이 정확한 구조·표·프로세스·페이지 색인에 근거한 독자 정리본입니다.<br>• **`cli-audit` 범위**: 부작용 없는 읽기 전용 플래그(`--help`, `--version`, 미지원 플래그)만 검사합니다. 쓰기 서브커맨드의 `--dry-run`·멱등성은 각 도구 자체 테스트로 검증합니다. |
 
 ---
 
-## 2. 기준 체계 구조
+## 2. 로컬 원서 파일 배치 (`raw/` — `.gitignore` 영구 격리)
+
+로컬 작업 환경에서는 아래 두 원서 PDF를 `dev-tools/engineering-baselines/raw/` 아래에 두고 문서 대조·갱신의 1차 근거로 사용합니다.
+
+| 로컬 파일 경로 (`git` 미추적) | 원서 판본 · 발행 정보 | 크기 · 쪽수 | `SHA-256` 앞 12자리 | 확보 출처 |
+| :--- | :--- | :---: | :---: | :--- |
+| `raw/swebok-v4.pdf` | **SWEBOK® Guide V4.0a** *(Released Aug 2026 · Ed. Hironori Washizaki · ISBN `978-0-7695-0000-3`)* | `5.7 MB` · `411p` | `0c9db4da0b24` | 로컬 `~/Downloads/swebok-v4.pdf` (텍스트 레이어 내장) |
+| `raw/PMBOK-8th.pdf` | **PMBOK® Guide 8th Edition** *(`ANSI/PMI 99-001-2025` · ©2025 PMI · ISBN `978-1-62825-829-5` / `830-1`)* | `114 MB` · `335p` | `11aeba538850` | Google Drive `drive:072` (`freeride/learning` 동기화본 · Apple Vision OCR 대조) |
+
+---
+
+## 3. 기준 체계 구조
 
 ```mermaid
 flowchart LR
-    subgraph Baselines["engineering-baselines (기준잡기 SSOT)"]
-        SW["SWEBOK v4.0\n18 Knowledge Areas\n생명주기 품질 게이트"]
-        PM["PMBOK 8th (2025)\n6 원칙 · 7 성과 도메인\nBacklog.md · ADR 매핑"]
-        CLI["CLI 표준 10선\nPOSIX · GNU · clig.dev\nXDG · NO_COLOR · Agent 규격"]
+    subgraph RawBooks["로컬 원서 (raw/ — .gitignore 격리)"]
+        PDF1["raw/swebok-v4.pdf\nSWEBOK V4.0a (411p)\n18 KA · Appendix B"]
+        PDF2["raw/PMBOK-8th.pdf\nPMBOK 8th (335p)\n6 원칙 · 7 도메인 · 40 프로세스 · X3 AI"]
+    end
+
+    subgraph Baselines["engineering-baselines (Git 공개 원장)"]
+        SW["docs/swebok-v4/\n18 KA 원서 목차·표준 매핑\n6단계 생명주기 품질 게이트"]
+        PM["docs/pmbok-8th/\nTable 2-1 (40 프로세스)\nBacklog·ADR·X3 AI 매핑"]
+        CLI["docs/cli-standards/\nCLI 표준 10선\nAgent-Ergonomic CLI 규격"]
     end
 
     subgraph Tooling["결정론적 검증 & 템플릿"]
         AUDIT["cli-audit.py\nCLI-01 ~ CLI-05 블랙박스 감사\n--json · --strict · NO_COLOR"]
-        TPL["templates/\nPMBOK 8th 헌장\nCLI 계약 체크리스트"]
+        TPL["templates/\nPMBOK 8th Table 4-1 헌장\nCLI 계약 체크리스트"]
     end
 
-    subgraph Workspace["coralstay 워크스페이스 적용"]
-        RE["requirements-engineering\n(req-lint)"]
-        DT["freeride / doctree\n(100% 커버리지)"]
-        BIN["~/githubs/bin/*\n자체 CLI 도구군"]
-    end
-
-    SW --> RE
-    SW --> DT
+    PDF1 --> SW
+    PDF2 --> PM
     PM --> TPL
     CLI --> AUDIT
-    AUDIT --> BIN
 ```
 
 ---
 
-## 3. 문서 구성 및 공식 출처
+## 4. 문서 구성 및 공식 출처
 
-### 3.1 SWEBOK Version 4.0 (IEEE Computer Society)
-- **공식 출처**: [SWEBOK Version 4.0](https://www.computer.org/education/bodies-of-knowledge/software-engineering/v4) · [SWEBOK 메인](https://www.computer.org/education/bodies-of-knowledge/software-engineering)
-- [docs/swebok-v4/01-overview-and-18-kas.md](docs/swebok-v4/01-overview-and-18-kas.md) — v4.0 신설 3개 KA(`Software Architecture`, `Software Engineering Operations`, `Software Security`) 포함 18개 지식 영역 전체 요약 및 `coralstay` 저장소 매핑
-- [docs/swebok-v4/02-lifecycle-quality-gates.md](docs/swebok-v4/02-lifecycle-quality-gates.md) — 요구사항 ➔ 아키텍처 ➔ 구현 ➔ 검증 ➔ 운영 생명주기 품질 게이트 기준
+### 4.1 SWEBOK® Guide V4.0a (IEEE Computer Society · `raw/swebok-v4.pdf`)
+- **공식 배포처**: [SWEBOK Version 4](https://www.computer.org/education/bodies-of-knowledge/software-engineering/v4) · [SWEBOK 메인](https://www.computer.org/education/bodies-of-knowledge/software-engineering)
+- [docs/swebok-v4/01-overview-and-18-kas.md](docs/swebok-v4/01-overview-and-18-kas.md) — `SWEBOK® Guide V4.0a`(Aug 2026) 18개 챕터 정확한 PDF 페이지(`p.43~367`)·1단계 토픽·Appendix B 170+ 국제 표준·`Ch 16 §9.6 AI for SE vs SE for AI` 정리
+- [docs/swebok-v4/02-lifecycle-quality-gates.md](docs/swebok-v4/02-lifecycle-quality-gates.md) — 원서 Ch 01~13 · Ch 18 · Appendix B(`ISO/IEC/IEEE 12207:2017` 계열) 기반 6단계 결정론적 생명주기 품질 게이트
 
-### 3.2 PMBOK Guide 8th Edition (`ANSI/PMI 99-001-2025`, ISBN `9781628258295`)
-- **공식 출처**: [PMI — PMBOK Guide](https://www.pmi.org/standards/pmbok)
-- [docs/pmbok-8th/01-principles-and-domains.md](docs/pmbok-8th/01-principles-and-domains.md) — 6개 핵심 원칙, 7개 성과 도메인(`Governance`, `Scope`, `Schedule`, `Finance`, `Stakeholders`, `Resources`, `Risk`), 5개 포커스 영역 / 40개 비규범 프로세스 구조
-- [docs/pmbok-8th/02-backlog-and-adr-mapping.md](docs/pmbok-8th/02-backlog-and-adr-mapping.md) — `Backlog.md` 태스크 카드·ADR·`Why/How/Verify/Limit` 프레임워크와의 1:1 매핑
-- [templates/project-charter-pmbok8-template.md](templates/project-charter-pmbok8-template.md) — PMBOK 8th 기반 프로젝트 헌장(Charter) 템플릿
+### 4.2 PMBOK® Guide 8th Edition (`ANSI/PMI 99-001-2025` · `raw/PMBOK-8th.pdf`)
+- **공식 안내처**: [PMI — PMBOK® Guide](https://www.pmi.org/standards/pmbok)
+- [docs/pmbok-8th/01-principles-and-domains.md](docs/pmbok-8th/01-principles-and-domains.md) — Part 1 6대 원칙·5대 Focus Areas, Part 2 **`Table 2-1` 7개 도메인 × 40개 프로세스 전체 정본 매트릭스**, 4단계 테일러링, **`Appendix X3` AI 3단계(`Automation` · `Assistance` · `Augmentation`) & 책임 5원칙**
+- [docs/pmbok-8th/02-backlog-and-adr-mapping.md](docs/pmbok-8th/02-backlog-and-adr-mapping.md) — Focus Areas · 7개 성과 도메인 · `Appendix X3` AI 경계와 `Backlog.md` / ADR / Agent OS 1:1 매핑
+- [templates/project-charter-pmbok8-template.md](templates/project-charter-pmbok8-template.md) — 원서 **`Table 4-1`(p.181)** Project Charter 12요소 · Project Scope Statement 4요소 및 **`Figure 4-5`(p.186)** RBS 4분류 기반 헌장 템플릿
 
-### 3.3 CLI 표준 10선 & Agent-Ergonomic CLI 규격
+### 4.3 CLI 표준 10선 & Agent-Ergonomic CLI 규격
 - **공식 출처**:
   [POSIX.1-2024 §12.2](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html) ·
   [GNU CLI Standards](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) ·
@@ -82,18 +91,18 @@ flowchart LR
   [SemVer 2.0.0](https://semver.org/) ·
   [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) ·
   [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)
-- [docs/cli-standards/01-canonical-cli-standards.md](docs/cli-standards/01-canonical-cli-standards.md) — CLI 표준·가이드라인 10선 비교 및 `MUST`/`SHOULD` 계약 정리
+- [docs/cli-standards/01-canonical-cli-standards.md](docs/cli-standards/01-canonical-cli-standards.md) — CLI 표준·가이드라인 10선 비교 및 `MUST`/`SHOULD` 계약
 - [docs/cli-standards/02-agent-ergonomic-cli-spec.md](docs/cli-standards/02-agent-ergonomic-cli-spec.md) — AI 코딩 에이전트 친화 CLI 규격 (`AE-01` ~ `AE-08`)
-- [templates/cli-contract-checklist-template.md](templates/cli-contract-checklist-template.md) — 신규 CLI 배포 전 점검 체크리스트
+- [templates/cli-contract-checklist-template.md](templates/cli-contract-checklist-template.md) — 신규 CLI 배포 전 계약 점검 체크리스트
 
 ---
 
-## 4. `cli-audit` 사용법
+## 5. `cli-audit` 사용법
 
 `cli-audit`은 외부 패키지 없이 시스템 Python 3.9 표준 라이브러리로 실행됩니다(`~/githubs/bin/cli-audit` 심볼릭 링크 제공).
 
 ```bash
-# 단일 CLI 감사 (기본 모드: MUST 실패 시 exit 1, SHOULD 경고는 통과)
+# 단일 CLI 감사 (MUST 실패 시 exit 1, SHOULD 경고는 통과)
 cli-audit req-lint
 
 # 여러 CLI 동시 감사 + 엄격 모드(WARN도 실패 처리)
@@ -101,12 +110,7 @@ cli-audit cli-audit req-lint doctree source-header --strict
 
 # 에이전트/CI 파이프라인용 JSON 출력
 cli-audit cli-audit req-lint --json
-
-# 타임아웃 지정 (기본 5.0초)
-cli-audit ./cli-audit.py --timeout 3
 ```
-
-### 감사 규칙 요약
 
 | 규칙 ID | 수준 | 검사 내용 |
 | :--- | :-: | :--- |
@@ -118,40 +122,11 @@ cli-audit ./cli-audit.py --timeout 3
 
 ---
 
-## 5. 로컬 원문 보관 규칙 (`raw/` 격리)
-
-공식 PDF/EPUB 원문을 로컬 참고용으로 둘 때는 반드시 `.gitignore`로 격리된 `raw/` 디렉토리 아래에만 저장합니다. `raw/`, `*.pdf`, `*.epub` 파일은 Git에 절대 커밋하지 않습니다.
-
-```text
-engineering-baselines/
-├── README.md
-├── LICENSE
-├── .gitignore                   # raw/, *.pdf, *.epub 영구 제외
-├── .source-header.json
-├── cli-audit.py                 # CLI 계약 자동 감사 도구 (Python 3.9 stdlib)
-├── docs/
-│   ├── swebok-v4/
-│   ├── pmbok-8th/
-│   └── cli-standards/
-├── templates/
-│   ├── project-charter-pmbok8-template.md
-│   └── cli-contract-checklist-template.md
-└── tests/
-    └── test_cli_audit.py
-```
-
----
-
 ## 6. 검증 및 테스트
 
 ```bash
-# Python 3.9 문법 검사
 /usr/bin/python3 -m py_compile cli-audit.py tests/test_cli_audit.py
-
-# 단위·통합 테스트
 /usr/bin/python3 -m unittest discover -s tests -v
-
-# 린트 & 헤더 규약 검사
 ruff check cli-audit.py tests/test_cli_audit.py
 source-header lint --strict .
 ```
