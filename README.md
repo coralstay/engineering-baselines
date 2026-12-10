@@ -31,7 +31,7 @@ updated_date: '2026-12-10'
 
 | 로컬 파일 경로 (`git` 미추적) | 원서 판본 · 발행 정보 | 크기 · 쪽수 | `SHA-256` 앞 12자리 | 확보 출처 |
 | :--- | :--- | :---: | :---: | :--- |
-| `raw/swebok-v4.pdf` | **SWEBOK® Guide V4.0a** *(Released Aug 2026 · Ed. Hironori Washizaki · ISBN `978-0-7695-0000-3`)* | `5.7 MB` · `411p` | `0c9db4da0b24` | 로컬 `~/Downloads/swebok-v4.pdf` (텍스트 레이어 내장) |
+| `raw/swebok-v4.pdf` | **SWEBOK® Guide V4.0a** *(Released Aug 2026 · Ed. Hironori Washizaki · ISBN `978-0-7695-0000-3`)* | `5.7 MB` · `411p` | `0c9db4da0b24` | 로컬 배치 완료 (`~/Downloads` 원본 정리 완료 · 텍스트 레이어 내장) |
 | `raw/PMBOK-8th.pdf` | **PMBOK® Guide 8th Edition** *(`ANSI/PMI 99-001-2025` · ©2025 PMI · ISBN `978-1-62825-829-5` / `830-1`)* | `114 MB` · `335p` | `11aeba538850` | Google Drive `drive:072` (`freeride/learning` 동기화본 · Apple Vision OCR 대조) |
 
 ---
@@ -130,3 +130,20 @@ cli-audit cli-audit req-lint --json
 ruff check cli-audit.py tests/test_cli_audit.py
 source-header lint --strict .
 ```
+
+---
+
+## 7. 앞으로 할 일 (Roadmap — 3대 엔지니어링 기준서 심화)
+
+아래 3개 축을 순서대로 원서·국제 표준에 근거해 정밀 문서화하고 워크스페이스 검증 게이트와 연결합니다.
+
+- [ ] **1. `SWEBOK® Guide V4.0a` 원서 기반 심화 문서화** (`raw/swebok-v4.pdf`, 411쪽)
+  - 18개 Knowledge Areas 중 핵심 장(Ch 01 Requirements · Ch 02 Architecture · Ch 04 Construction · Ch 05 Testing · Ch 06 Operations · Ch 08 SCM · Ch 12 Quality · Ch 13 Security · Ch 16 §9.6 AI for SE / SE for AI) 원서 정독 후 장별 실전 기준서·체크리스트 작성
+  - Appendix B 주요 국제 표준(`ISO/IEC/IEEE 12207:2017`, `29148:2018`, `42010:2022`, `25010:2023`, `32675:2021`)과의 추적 매핑 정교화
+- [ ] **2. `PMBOK® Guide 8th Edition` 원서 기반 심화 문서화** (`raw/PMBOK-8th.pdf`, 335쪽)
+  - Part 1(가치 전달 시스템 · 6대 원칙 · 5대 Focus Areas) 및 Part 2(7개 성과 도메인 × 40개 프로세스 · 4단계 테일러링 · `Table 4-1` · `Figure 4-5` RBS · `Appendix X3` AI 3단계) 전수 정독 후 `Backlog.md` / ADR / Agent OS 운영 기준서 고도화
+- [ ] **3. `Software Testing` 국제 표준 기준 수립** *(표준 조합 확정 후 `docs/testing-standards/` 신설)*
+  - **국제 공식 표준**: [`ISO/IEC/IEEE 29119`](https://softwaretestingstandard.org/) 시리즈(`29119-1:2022` 개념 · `29119-2:2021` 프로세스 · `29119-3:2021` 문서 · `29119-4:2021` 기법 · `29119-5:2024` 키워드 기반 · `TR 29119-11:2020` AI 시스템 테스팅)
+  - **무료 공개 실무 실러버스 (원문 PDF 즉시 확보 가능)**: [`ISTQB® CTFL v4.0`](https://istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/) + [`ISTQB® CT-AI v2.0`](https://istqb.org/certifications/certified-tester-ai-testing-ct-ai/)
+  - **V&V · 보안 검증 보완 표준**: [`IEEE Std 1012-2024`](https://standards.ieee.org/ieee/1012/7324/) (무결성 등급별 V&V) · [`OWASP ASVS v5.0`](https://asvs.dev/) (보안 검증) · `SWEBOK V4.0a Ch 05` (변이·속성 기반 테스팅) + `freeride` 보유 테스트 서적 5권(*단위 테스트*, *TDD*, *JUnit in Action 3판*, *실용주의 단위 테스트*, *Apache JMeter*)
+
