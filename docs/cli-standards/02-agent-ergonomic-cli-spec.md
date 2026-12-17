@@ -5,7 +5,7 @@ authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
 created_date: '2026-12-10'
-updated_date: '2026-12-10'
+updated_date: '2026-12-17'
 ---
 
 # Agent-Ergonomic CLI 규격 (CLI 표준 #10 — `coralstay` 확장)
@@ -77,6 +77,12 @@ updated_date: '2026-12-10'
 ### `AE-08`: 자기 기술적 도움말 (`--help`)
 - **MUST**: `--help` 출력의 첫 20줄 안에 **한 줄 목적 설명, 대표 실행 예시(Examples), 핵심 옵션 목록**이 들어 있어야 합니다. 에이전트는 소스 코드를 열기 전에 `--help`만으로 도구를 올바르게 호출할 수 있어야 합니다.
 
+### `AE-09`: 명령줄 인터페이스 간 파이프 전용 통신 제약 (`CLI-to-CLI Pipe-Only Invariant`)
+- **MUST**: 명령줄 도구(`Command-Line Interface`)는 오직 다른 명령줄 도구와 **표준 스트림 파이프(`stdin` · `stdout` · `stderr`) 및 종료 코드(`0` 통과 · `1` 도메인 위반 · `2` 인자·입출력 오류 · `130` `SIGINT` · `141` `SIGPIPE`)** 로만 통신해야 합니다.
+- **MUST NOT (타 도구 내부 패키지 직접 임포트 금지)**: 한 명령줄 도구 저장소는 다른 명령줄 도구 저장소의 내부 패키지(`reqlint`, `source_header_core`, `ckpt_core`, `toolchain`, `cli_audit`, `quality_gates`, `kray`, `doctree`)를 직접 `import`하거나 상위 경로(`../`) `importlib` 동적 로더로 우회 호출해서는 안 됩니다.
+- **MUST NOT (비-파이프 프로세스 간 통신 금지)**: 명령줄 도구 간 통신을 위해 로컬 백그라운드 데몬, 소켓(`socket` · `socketserver`), 로컬 `HTTP` 서버(`http.server`), 원격 프로시저 호출(`xmlrpc`), 공유 메모리(`multiprocessing.shared_memory` · `managers` · `connection`)를 사용해서는 안 됩니다. *(예외: 운영체제 하드웨어 보안 키 세션을 유지해야 하는 `enclave-ssh-queue` 등 명시적으로 분리된 하드웨어 에이전트 저장소는 별도 경계로 관리합니다.)*
+- **MUST (`AE-01` 정준 파이프 봉투 준수)**: 파이프 데이터 교환 시 `--format json`(`--json` 별칭 허용) 또는 `--format ndjson` 출력의 `stdout`에는 오직 유효한 `RFC 8259 UTF-8 JSON`만 방출하며 최상위 봉투 키(`schema_version`, `tool`, `verdict`, `summary`, `items`)를 일관되게 포함해야 합니다. 진단·진행 로그·오류는 반드시 `stderr`로 분리합니다.
+
 ---
 
 ## 3. 자동 검증 연계
@@ -88,3 +94,5 @@ updated_date: '2026-12-10'
 | `CLI-03` (`NO_COLOR=1` 시 ANSI `\x1b[` 0건) | [`cli-audit.py`](../../cli-audit.py) | `no-color.org` · `AE-01`/`AE-02` 파이프 청결성 |
 | `CLI-04` (미지원 플래그 시 비-0 종료 & Traceback 미노출) | [`cli-audit.py`](../../cli-audit.py) | POSIX §12.2 · `sysexits(3)` · `AE-04` |
 | `CLI-05` (PATH/경로 해석 및 실행 권한 `X_OK`) | [`cli-audit.py`](../../cli-audit.py) | 배포·심볼릭 링크 무결성 (`bin/`) |
+| `CLI-06` (`--pipe-probe` `RFC 8259 JSON`/`NDJSON` 봉투 및 `stderr` 분리) | [`cli-audit.py`](../../cli-audit.py) | `AE-01` · `AE-09` 파이프 데이터 계약 블랙박스 검증 |
+| `FF-08` (타 CLI 내부 패키지 임포트 · 비-파이프 소켓/공유메모리 IPC 차단) | [`arch-fitness.py`](../../arch-fitness.py) | `AE-09` 명령줄 간 파이프 전용 통신 정적 추상 구문 트리 강제 |

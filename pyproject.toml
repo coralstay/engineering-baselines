@@ -1,0 +1,20 @@
+# ---
+# title: engineering-baselines-pyproject
+# description: Ruff 린터 및 Python 3.9+ 프로젝트 설정(결정론적 import 분류 · 줄 길이 · E402/C4/RUF100 규칙)
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-12-12'
+# updated_date: '2026-12-12'
+# ---
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP", "C4", "RUF100"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["cli_audit", "cli_runtime", "quality_gates", "tests"]

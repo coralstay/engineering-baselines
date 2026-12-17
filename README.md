@@ -1,16 +1,16 @@
 ---
 title: engineering-baselines
-description: CLI 표준 10선 · Agent-Ergonomic CLI 규격 및 결정론적 블랙박스 CLI 계약 감사 도구(cli-audit)
+description: CLI 표준 10선 · Agent-Ergonomic CLI 규격 및 무의존성 품질 게이트 도구(cli-audit · mut-audit · arch-fitness)
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
 created_date: '2026-12-10'
-updated_date: '2026-12-10'
+updated_date: '2026-12-12'
 ---
 
 # engineering-baselines
 
-사람·파이프·CI·AI 코딩 에이전트가 함께 쓰는 **CLI 표준 10선**과 **Agent-Ergonomic CLI 규격**을 정리하고, 실제 CLI 실행 파일의 블랙박스 계약을 기계적으로 감사하는 무의존성 Python CLI(**`cli-audit`**)를 관리하는 저장소입니다.
+사람·파이프·CI·AI 코딩 에이전트가 함께 쓰는 **CLI 표준 10선**과 **Agent-Ergonomic CLI 규격**을 정리하고, 실제 CLI 실행 파일의 블랙박스 계약을 기계적으로 감사하는 **`cli-audit`** 및 무의존성 품질 게이트 CLI(**`mut-audit.py`**, **`arch-fitness.py`**)를 관리하는 저장소입니다.
 
 > **3대 공학 표준 원서 저장소 분리 안내**
 > - **`SWEBOK® Guide V4.0a` · `PMBOK® Guide 8th Edition` · `Software Testing` 국제 표준(`ISO 29119` · `ISTQB CTFL v4.0.1 / CT-AI v2.0` · `IEEE 1012-2024` · `OWASP ASVS v5.0.0`)** 원서와 기준서는 전용 저장소 **[`coralstay/engineering-standards`](https://github.com/coralstay/engineering-standards)** 로 분리 관리합니다.
@@ -22,10 +22,10 @@ updated_date: '2026-12-10'
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **1. 왜 필요한가 (`Why`)** | 워크스페이스(`~/githubs/bin/*`, 57종)에 자체 CLI 도구가 늘어나면서 `--help`, `--version`, `NO_COLOR`, 비-TTY 안전성, 오류 종료 코드, `--json` 출력 같은 기본 인터페이스 계약이 도구마다 어긋나는 드리프트가 발생합니다. 업계 표준 10선과 자동 블랙박스 감사기로 CLI 품질 바닥선을 고정합니다. |
-| **2. 어떻게 동작하는가 (`How`)** | ① **CLI 표준 규격서 (`docs/cli-standards/`, `templates/`)**: POSIX.1-2024 §12.2 · GNU CLI · `clig.dev` · 12-Factor CLI · XDG · `NO_COLOR`/`FORCE_COLOR` · BSD `sysexits(3)` · RFC 2119/8174 · SemVer/Conventional Commits · Agent-Ergonomic CLI 규격(`AE-01~AE-08`)과 배포 전 체크리스트를 정의합니다.<br>② **실행 감사기 (`cli-audit.py`)**: 시스템 Python 3.9 표준 라이브러리만으로 대상 CLI를 비대화형(`stdin=DEVNULL`) 블랙박스 실행해 `CLI-01 ~ CLI-05`를 판정하고 사람용 표 또는 `--json` 리포트를 출력합니다. |
-| **3. 무엇으로 확인하는가 (`Verify`)** | • `/usr/bin/python3 -m py_compile cli-audit.py tests/test_cli_audit.py` (Python 3.9 호환)<br>• `/usr/bin/python3 -m unittest discover -s tests -v` (`11/11` 통과)<br>• `ruff check cli-audit.py tests/test_cli_audit.py` & `source-header lint --strict .` (`0건`)<br>• 전 공식 참조 URL 라이브 HTTP 검증(`BROKEN=0`) 및 `cli-audit cli-audit --strict` 자기 감사 통과 |
-| **4. 적용 경계 및 한계 (`Limit`)** | • `cli-audit`은 부작용 없는 읽기 전용 프로브(`--help`, `--version`, 미지원 플래그)만 호출합니다. 쓰기 서브커맨드의 `--dry-run`·멱등성·도메인 출력 정확성은 각 도구 자체 테스트 책임입니다. |
+| **1. 왜 필요한가 (`Why`)** | 워크스페이스(`~/githubs/bin/*`, 51종)에 자체 CLI 도구가 늘어나면서 `--help`, `--version`, `NO_COLOR`, 비-TTY 안전성, 오류 종료 코드, `--json` 출력 같은 기본 인터페이스 계약과 코드 품질(변이 점수·아키텍처 결합도·Py3.9 호환성)이 도구마다 어긋나는 드리프트가 발생합니다. 업계 표준 10선과 자동 블랙박스/정적/변이 품질 게이트로 품질 바닥선을 고정합니다. |
+| **2. 어떻게 동작하는가 (`How`)** | ① **CLI 표준 규격서 (`docs/cli-standards/`, `templates/`)**: POSIX.1-2024 §12.2 · GNU CLI · `clig.dev` · 12-Factor CLI · XDG · `NO_COLOR`/`FORCE_COLOR` · BSD `sysexits(3)` · RFC 2119/8174 · SemVer/Conventional Commits · Agent-Ergonomic CLI 규격(`AE-01~AE-08`)과 배포 전 체크리스트를 정의합니다.<br>② **블랙박스 CLI 감사기 (`cli-audit.py` + `cli_audit/` 7모듈)**: 시스템 Python 3.9+ 표준 라이브러리만으로 대상 CLI를 비대화형(`stdin=DEVNULL`, PTY/PIPE 선택) 실행해 `CLI-01 ~ CLI-05`를 판정하고 사람용 표 또는 RFC 8259 `--json` 리포트를 출력합니다(`~/githubs/bin/cli-audit` 심볼릭 링크 제공).<br>③ **저장소 로컬 품질 게이트 (`mut-audit.py`, `arch-fitness.py`, `quality_gates/` 4모듈)**: 외부 의존성 없이 AST Mutation Testing(TCE · 커버리지 가지치기 · Shadow/MetaPath 격리)과 Neal Ford Architectural Fitness Functions(`FF-01 ~ FF-07` · Tarjan SCC · 래칫 베이스라인)를 실행합니다. |
+| **3. 무엇으로 확인하는가 (`Verify`)** | • `/usr/bin/python3 -B -m unittest discover -s tests -v` (Python 3.9.6 호환 전수 통과)<br>• `python3 -B -m unittest discover -s tests -v` 및 `pytest -p no:cacheprovider` (단위 + Hypothesis PBT + 고급 품질 게이트 7종 전수 통과)<br>• `./arch-fitness.py --strict cli-audit.py mut-audit.py arch-fitness.py cli_audit quality_gates` (0건)<br>• `ruff check .`, `source-header lint --strict .` (`0건`) 및 `./cli-audit.py --strict ./cli-audit.py ./mut-audit.py ./arch-fitness.py` 자기 감사 통과 |
+| **4. 적용 경계 및 한계 (`Limit`)** | • `cli-audit`은 부작용 없는 읽기 전용 프로브(`--help`, `--version`, 미지원 플래그)만 호출합니다. 쓰기 서브커맨드의 `--dry-run`·멱등성·도메인 출력 정확성은 각 도구 자체 테스트 책임입니다.<br>• `mut-audit.py`와 `arch-fitness.py`는 저장소 로컬 진입점으로 제공되며(`~/githubs/bin/` 전역 심볼릭 링크는 별도 `bin`/`dev-toolchain` 등록 대상), 정적 AST 범위 밖의 동적 임포트나 비결정적 I/O 테스트는 각 도구별 격리 픽스처가 필요합니다. |
 
 ---
 
@@ -50,9 +50,11 @@ updated_date: '2026-12-10'
 
 ---
 
-## 3. `cli-audit` 사용법
+## 3. CLI 도구 사용법
 
-`cli-audit`은 외부 패키지 없이 시스템 Python 3.9 표준 라이브러리로 실행됩니다(`~/githubs/bin/cli-audit` 심볼릭 링크 제공).
+### 3.1 `cli-audit` (`~/githubs/bin/cli-audit`, `cli_audit/` 7모듈)
+
+외부 패키지 없이 시스템 Python 3.9+ 표준 라이브러리로 실행됩니다.
 
 ```bash
 # 단일 CLI 감사 (MUST 실패 시 exit 1, SHOULD 경고는 통과)
@@ -61,25 +63,41 @@ cli-audit req-lint
 # 여러 CLI 동시 감사 + 엄격 모드(WARN도 실패 처리)
 cli-audit cli-audit req-lint doctree source-header --strict
 
-# 에이전트/CI 파이프라인용 JSON 출력
-cli-audit cli-audit req-lint --json
+# 에이전트/CI 파이프라인용 JSON 출력 + 병렬 실행
+cli-audit ./cli-audit.py ./mut-audit.py ./arch-fitness.py --strict --json --jobs 4
 ```
 
 | 규칙 ID | 수준 | 검사 내용 |
 | :--- | :-: | :--- |
-| **`CLI-01`** | `MUST` | `--help` 호출 시 종료 코드 `0`과 비어 있지 않은 `stdout` 출력 |
-| **`CLI-02`** | `SHOULD` | `--version` 호출 시 종료 코드 `0`과 비어 있지 않은 버전 출력 |
-| **`CLI-03`** | `MUST` | `NO_COLOR=1` 환경에서 `stdout`·`stderr` 모두 ANSI 이스케이프(`\x1b[`) `0`건 |
-| **`CLI-04`** | `MUST` | 알 수 없는 플래그(`--__cli_audit_invalid_flag__`) 전달 시 비-0 종료 코드 반환 및 미처리 Python `Traceback` 미노출 |
+| **`CLI-01`** | `MUST` | `--help` 호출 시 종료 코드 `0`과 비어 있지 않은 `stdout` 출력(미처리 크래시 0건) |
+| **`CLI-02`** | `SHOULD` | `--version` 호출 시 종료 코드 `0`과 비어 있지 않은 버전 출력(크래시·시그널 종료는 `MUST FAIL`) |
+| **`CLI-03`** | `MUST` | `NO_COLOR=1` 환경에서 PTY `--help` 및 미지원 플래그 `stdout`·`stderr` 모두 ECMA-48/C1 이스케이프 `0`건 |
+| **`CLI-04`** | `MUST` | 알 수 없는 플래그(`--__cli_audit_invalid_flag__`) 전달 시 정상 비-0 종료 코드(126/127/128+N 제외) 및 미처리 크래시 미노출 |
 | **`CLI-05`** | `MUST` | 대상 명령이 `PATH` 또는 파일 경로로 해석되며 실행 권한(`X_OK`) 보유 |
+
+### 3.2 `mut-audit.py` · `arch-fitness.py` (`quality_gates/` 4모듈, 저장소 로컬 실행)
+
+```bash
+# AST Mutation Testing (원본 디스크 0바이트 무수정, TCE + sys.settrace 커버리지 가지치기)
+./mut-audit.py cli_audit/rules.py --min-score 85 --workers 4 --json
+
+# Git diff 대상 라인만 변이 검사 (CWE-88 방어)
+./mut-audit.py cli_audit/rules.py --diff-only HEAD --timeout 30 --json
+
+# Neal Ford Architectural Fitness Functions (FF-01 ~ FF-07) 자기 검증
+./arch-fitness.py --strict cli-audit.py mut-audit.py arch-fitness.py cli_audit quality_gates
+```
 
 ---
 
 ## 4. 검증 및 테스트
 
 ```bash
-/usr/bin/python3 -m py_compile cli-audit.py tests/test_cli_audit.py
-/usr/bin/python3 -m unittest discover -s tests -v
-ruff check cli-audit.py tests/test_cli_audit.py
+/usr/bin/python3 -B -m py_compile cli-audit.py mut-audit.py arch-fitness.py cli_audit/*.py quality_gates/*.py tests/*.py
+/usr/bin/python3 -B -m unittest discover -s tests -v
+python3 -B -m unittest discover -s tests -v
+./arch-fitness.py --strict cli-audit.py mut-audit.py arch-fitness.py cli_audit quality_gates
+./cli-audit.py --strict ./cli-audit.py ./mut-audit.py ./arch-fitness.py
+ruff check .
 source-header lint --strict .
 ```

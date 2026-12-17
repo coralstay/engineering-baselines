@@ -1,4 +1,16 @@
 {
-  "include": ["cli-audit.py", "tests/**", "docs/**", "templates/**", "README.md"],
+  "include": [
+    "cli-audit.py",
+    "cli_runtime.py",
+    "mut-audit.py",
+    "arch-fitness.py",
+    "pyproject.toml",
+    "cli_audit/**",
+    "quality_gates/**",
+    "tests/**",
+    "docs/**",
+    "templates/**",
+    "README.md"
+  ],
   "exclude": ["raw/**", "backlog/**"]
 }

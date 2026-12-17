@@ -1,467 +1,347 @@
 #!/usr/bin/env python3
 # ---
 # title: cli-audit
-# description: POSIX·GNU·NO_COLOR·sysexits·Agent-Ergonomic CLI 계약을 블랙박스로 검증하는 결정론적 감사 도구
+# description: POSIX·GNU·NO_COLOR·sysexits·Agent-Ergonomic CLI 계약을 블랙박스로 검증하는 결정론적 감사 도구 파사드
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-10'
-# updated_date: '2026-12-11'
+# updated_date: '2026-12-12'
 # ---
-# [왜] 워크스페이스에 자체 CLI 도구가 늘어나면서 --help·--version·NO_COLOR·오류 종료 코드 같은 기본 계약이
-#   도구마다 어긋나는 회귀가 발생한다. 외부 의존성 없이 임의 실행 파일의 CLI 계약을 기계적으로 감사할 도구가 필요했다.
-# [동작] 입력: 감사할 CLI 명령명 또는 실행 파일 경로 1개 이상(선택: `--timeout`, `--json`, `--strict`) →
-#   처리: 실행 파일 해석(CLI-05), `--help`(CLI-01), `--version`(CLI-02), `NO_COLOR=1` ANSI 누출(CLI-03),
-#   미지원 플래그 비-0 종료·시그널 크래시·Traceback 미노출(CLI-04)을 비대화형(stdin=DEVNULL, 독립 프로세스 그룹)으로 검사 →
-#   출력: 제어문자·ANSI가 정제된 사람용 요약표 또는 `--json` 리포트, 통과 exit 0 · 규칙 위반(또는 --strict 경고) exit 1 · 인자 오류 exit 2
-# [확인] tests/test_cli_audit.py 및 tests/test_cli_audit_properties.py 단위·회귀·프로퍼티 테스트(unittest + pytest/Hypothesis),
-#   `cli-audit.py` 자기 감사 및 워크스페이스 실전 CLI 2회 연속 멱등 감사, `ruff check`, `source-header lint --strict` 통과.
-# [한계] 부작용 없는 안전한 읽기 전용 플래그(--help, --version, 미지원 플래그)만 호출하므로 쓰기 서브커맨드의
+# [왜] 기존 파사드 함수(check_no_color · check_invalid_flag · resolve_executable)가 ContractAuditor와
+#   서로 다른 프로브 정책·PTY 기본값·심볼릭 링크 경로를 사용해 3건의 PASS/FAIL 판정 역전이 발생했고,
+#   `if _PACKAGE_ROOT not in sys.path` 검사가 오염된 PYTHONPATH 앞선 항목의 모듈 섀도잉(CWE-427)을 허용했다.
+#   공유 프로브 팩토리, 완전 동기화 __all__, 인덱스-0 우선 sys.path 부트스트랩으로 정비한다.
+#   참고 도서: GoF 디자인 패턴(Facade), 리팩터링 2판(Split Phase · Extract Function), 켄트 벡의 Tidy First,
+#   실용주의 프로그래머(방어적 진입점), 소프트웨어 아키텍처 The Hard Parts(Ch.7 컴포넌트 경계).
+#   참고 표준: MITRE CWE-427 (https://cwe.mitre.org/data/definitions/427.html), NIST SP 800-218 SSDF v1.1 (PS.1/PW.1),
+#   POSIX.1-2024 §12.2, GNU CLI Standards, clig.dev, no-color.org, force-color.org, sysexits(3),
+#   RFC 8259, ISO/IEC/IEEE 42010:2022 Architecture Description — Interface Correspondence.
+# [동작] 입력: CLI 명령명 또는 실행 파일 경로 1개 이상(`--timeout`, `--json`, `--strict`, `--color`, `--jobs`,
+#   `--max-output-bytes`, `--no-pty`, `--version`) →
+#   처리: 저장소 루트를 sys.path에 보정한 뒤 cli_audit 패키지와 동일 프로브 정책으로 위임·재노출 →
+#   출력: 제어문자·ANSI가 살균된 사람용 요약표 또는 RFC 8259 JSON, 통과 exit 0 · 위반 exit 1 · 인자 오류 exit 2 · SIGINT 130 · SIGTERM 143
+# [확인] python3/Py3.9 unittest, pytest+Hypothesis, tests/test_cli_audit_core.py(파사드↔ContractAuditor 동치성),
+#   `cli-audit.py --strict` 자기 감사 2회 멱등 실행, `ruff check`, `source-header lint --strict`, `arch-fitness.py --strict` 통과.
+# [한계] 부작용 없는 읽기 전용 플래그(--help, --version, 미지원 플래그)만 호출하므로 쓰기 서브커맨드의
 #   --dry-run·멱등성이나 도메인 출력 의미 정확성은 각 도구의 자체 테스트로 별도 검증해야 한다.
+
+"""CLI entrypoint and backward-compatible facade for black-box CLI contract auditing."""
 
 from __future__ import annotations
 
-import argparse
-import json
-import math
-import os
-import re
-import shutil
-import signal
-import subprocess
 import sys
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-__version__ = "0.1.0"
-SCHEMA_VERSION = 1
-DEFAULT_TIMEOUT = 5.0
-INVALID_FLAG = "--__cli_audit_invalid_flag__"
-ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9:;<=>?]*[ -/]*[@-~]")
-OSC_ESCAPE_RE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
-CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
-TRACEBACK_MARKER = "Traceback (most recent call last):"
+_PACKAGE_ROOT = str(Path(__file__).resolve().parent)
+if not sys.path or sys.path[0] != _PACKAGE_ROOT:  # ---- 1
+    sys.path[:] = [_PACKAGE_ROOT, *(entry for entry in sys.path if entry != _PACKAGE_ROOT)]
+
+from cli_audit import (  # noqa: E402
+    CLI_AUDIT_VERSION,
+    CONTROL_CHAR_RUN_PATTERN,
+    CSI_ESCAPE_PATTERN,
+    DCS_ESCAPE_PATTERN,
+    DEFAULT_MAX_OUTPUT_BYTES,
+    DEFAULT_PROBE_TIMEOUT_SECONDS,
+    MAX_CONCURRENT_JOBS,
+    MAX_PROBE_TIMEOUT_SECONDS,
+    OSC_ESCAPE_PATTERN,
+    PROBE_UNKNOWN_FLAG,
+    SCHEMA_VERSION,
+    TERMINAL_ESCAPE_PATTERN,
+    TRACEBACK_MARKER,
+    AuditConfig,
+    AuditReport,
+    AuditSummary,
+    CancellationToken,
+    CheckResult,
+    CheckStatus,
+    ColorPreference,
+    ContractAuditor,
+    ExecutableResolver,
+    FrozenEnv,
+    IncrementalEscapeScanner,
+    JsonReportRenderer,
+    PathExecutableResolver,
+    ProbeOutcome,
+    ProbeRequest,
+    ProcessProber,
+    ResolvedExecutable,
+    RuleLevel,
+    SubprocessProber,
+    TargetReport,
+    TerminalColorPolicy,
+    TextReportRenderer,
+    Verdict,
+    build_audit_report,
+    build_parser,
+    build_probe_env,
+    build_probe_request,
+    colorize,
+    compute_verdict,
+    evaluate_help,
+    evaluate_help_outcome,
+    evaluate_invalid_flag,
+    evaluate_invalid_flag_outcome,
+    evaluate_no_color,
+    evaluate_no_color_outcome,
+    evaluate_version,
+    evaluate_version_outcome,
+    find_terminal_escapes,
+    format_timeout_seconds,
+    has_unhandled_crash_signature,
+    main,
+    sanitize_surrogates,
+    sanitize_terminal_text,
+    should_use_color,
+    strip_terminal_escapes,
+    terminate_process_tree,
+    validate_cli_arguments,
+)
+from cli_audit import (  # noqa: E402
+    extract_preview_line as _extract_preview_line,
+)
+
+__version__ = CLI_AUDIT_VERSION
+DEFAULT_TIMEOUT = DEFAULT_PROBE_TIMEOUT_SECONDS
+INVALID_FLAG = PROBE_UNKNOWN_FLAG
+ANSI_ESCAPE_RE = TERMINAL_ESCAPE_PATTERN
+OSC_ESCAPE_RE = OSC_ESCAPE_PATTERN
+CONTROL_CHARS_RE = CONTROL_CHAR_RUN_PATTERN
 
 
-@dataclass(frozen=True)
-class CheckResult:
-    rule_id: str
-    level: str
-    status: str
-    detail: str
-    returncode: int | None = None
-
-
-@dataclass(frozen=True)
-class TargetReport:
-    target: str
-    resolved_path: str | None
-    verdict: str
-    checks: list[CheckResult]
-
-
-def extract_preview_line(text: str, max_len: int = 80) -> str:
-    """Extract the first visible line, stripping ANSI/OSC escapes and control characters."""
-    if max_len <= 0 or not text:
-        return ""
-    cleaned = OSC_ESCAPE_RE.sub("", text)
-    cleaned = ANSI_ESCAPE_RE.sub("", cleaned)
-    for raw_line in cleaned.splitlines():
-        normalized = CONTROL_CHARS_RE.sub(" ", raw_line).strip()
-        if normalized:
-            return normalized[:max_len].rstrip()
-    return ""
-
-
-def _format_timeout(timeout: float) -> str:
-    return f"{timeout:.1f}s" if timeout >= 0.1 else f"{timeout:g}s"
+def extract_preview_line(
+    text: str,
+    max_length: int = 80,
+    *,
+    max_len: int | None = None,
+) -> str:
+    """Extract first clean preview line accepting both max_length and legacy max_len keywords."""
+    effective_limit = max_length if max_len is None else max_len
+    return _extract_preview_line(text, max_length=effective_limit)
 
 
 def resolve_executable(target: str) -> tuple[str | None, str | None]:
-    """Resolve a command name or explicit path to an executable file path."""
-    if not target:
-        return None, "Target command or path must not be empty"
-    if "\x00" in target:
-        return None, "Target path contains invalid NUL byte"
-
-    try:
-        if os.sep in target or (os.altsep and os.altsep in target):
-            candidate = Path(target).expanduser()
-            if not candidate.exists():
-                if candidate.is_symlink():
-                    return None, f"Broken symlink: {target}"
-                return None, f"Path does not exist: {target}"
-            if not candidate.is_file():
-                return None, f"Path is not a regular file: {target}"
-            if not os.access(candidate, os.X_OK):
-                return None, f"File is not executable (missing +x): {target}"
-            return str(candidate.resolve()), None
-
-        found = shutil.which(target)
-        if found is None:
-            return None, f"Command not found on PATH: {target}"
-        resolved = Path(found).resolve()
-        if not resolved.is_file():
-            return None, f"Resolved path is not a regular file: {resolved}"
-        if not os.access(resolved, os.X_OK):
-            return None, f"Resolved path is not executable: {resolved}"
-        return str(resolved), None
-    except (OSError, ValueError, RuntimeError) as exc:
-        return None, f"Failed to resolve target {target!r}: {exc}"
+    """Resolve target via legacy 2-tuple facade preserving symlink argv[0] per POSIX execvp(3)."""
+    resolution = PathExecutableResolver().resolve(target)
+    return resolution.invocation_path, resolution.error
 
 
 def build_clean_env(no_color: bool) -> dict[str, str]:
-    """Construct a deterministic environment for subprocess auditing."""
-    env = dict(os.environ)
-    for var in ("FORCE_COLOR", "CLICOLOR_FORCE", "PYTHON_COLORS", "PY_COLORS"):
-        env.pop(var, None)
-    if no_color:
-        env["NO_COLOR"] = "1"
-        env["TERM"] = "xterm-256color"
-    else:
-        env.pop("NO_COLOR", None)
-    return env
-
-
-def _terminate_process_tree(proc: subprocess.Popen[str], use_pgroup: bool) -> None:
-    """Terminate the probe process and (on POSIX) its entire process group."""
-    if use_pgroup:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-            return
-        except OSError:
-            pass
-    try:
-        if proc.poll() is None:
-            proc.kill()
-    except OSError:
-        pass
+    """Legacy facade over build_probe_env."""
+    return build_probe_env(disable_color=no_color)
 
 
 def run_probe(
     executable: str,
-    args: Sequence[str],
+    probe_arguments: Sequence[str],
     timeout: float,
     no_color: bool,
 ) -> tuple[int | None, str, str, str | None]:
-    """Execute a target CLI non-interactively with timeout and process-group cleanup."""
-    if not math.isfinite(timeout) or timeout <= 0:
-        return None, "", "", f"Invalid timeout value: {timeout}"
-
-    cmd = [executable, *args]
-    if any("\x00" in part for part in cmd):
-        return None, "", "", "Failed to execute command: argument contains NUL byte"
-
-    use_pgroup = os.name == "posix"
-    try:
-        proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            env=build_clean_env(no_color=no_color),
-            start_new_session=use_pgroup,
-        )
-    except (OSError, ValueError) as exc:
-        return None, "", "", f"Failed to execute command: {exc}"
-
-    with proc:
-        try:
-            stdout, stderr = proc.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            _terminate_process_tree(proc, use_pgroup)
-            try:
-                proc.communicate(timeout=1.0)
-            except subprocess.TimeoutExpired:
-                _terminate_process_tree(proc, use_pgroup)
-                proc.wait()
-            return (
-                None,
-                "",
-                "",
-                f"Timed out after {_format_timeout(timeout)} (possible interactive hang)",
-            )
-        except OSError as exc:
-            _terminate_process_tree(proc, use_pgroup)
-            proc.wait()
-            return None, "", "", f"Failed to execute command: {exc}"
-
-    return proc.returncode, stdout, stderr, None
-
-
-def evaluate_help(
-    rc: int | None,
-    stdout: str,
-    stderr: str,
-    error: str | None,
-) -> CheckResult:
-    if error is not None:
-        return CheckResult("CLI-01", "MUST", "FAIL", error, rc)
-    if TRACEBACK_MARKER in stderr or TRACEBACK_MARKER in stdout:
-        return CheckResult("CLI-01", "MUST", "FAIL", "Unhandled Python traceback during --help", rc)
-    if rc != 0:
-        return CheckResult("CLI-01", "MUST", "FAIL", f"--help exited with {rc} (expected 0)", rc)
-    first_line = extract_preview_line(stdout)
-    if not first_line:
-        return CheckResult("CLI-01", "MUST", "FAIL", "--help produced empty stdout", rc)
-    return CheckResult("CLI-01", "MUST", "PASS", f"--help exit 0 ({first_line})", rc)
-
-
-def evaluate_version(
-    rc: int | None,
-    stdout: str,
-    stderr: str,
-    error: str | None,
-) -> CheckResult:
-    if error is not None:
-        return CheckResult("CLI-02", "SHOULD", "WARN", error, rc)
-    if TRACEBACK_MARKER in stderr or TRACEBACK_MARKER in stdout:
-        return CheckResult("CLI-02", "SHOULD", "WARN", "Unhandled Python traceback during --version", rc)
-    if rc == 0:
-        out_line = extract_preview_line(stdout)
-        if out_line:
-            return CheckResult("CLI-02", "SHOULD", "PASS", f"--version exit 0 ({out_line})", rc)
-        err_line = extract_preview_line(stderr)
-        if err_line:
-            return CheckResult("CLI-02", "SHOULD", "PASS", f"--version exit 0 via stderr ({err_line})", rc)
-        return CheckResult("CLI-02", "SHOULD", "WARN", "--version exited with 0 but produced empty output", rc)
-    return CheckResult("CLI-02", "SHOULD", "WARN", f"--version not supported or exited with {rc}", rc)
-
-
-def evaluate_no_color(
-    rc: int | None,
-    stdout: str,
-    stderr: str,
-    error: str | None,
-) -> CheckResult:
-    if error is not None:
-        return CheckResult("CLI-03", "MUST", "FAIL", error, rc)
-    matches = ANSI_ESCAPE_RE.findall(stdout) + ANSI_ESCAPE_RE.findall(stderr)
-    if matches:
-        return CheckResult(
-            "CLI-03",
-            "MUST",
-            "FAIL",
-            f"Detected {len(matches)} ANSI escape sequence(s) while NO_COLOR=1",
-            rc,
-        )
-    return CheckResult("CLI-03", "MUST", "PASS", "Zero ANSI escape sequences under NO_COLOR=1", rc)
-
-
-def evaluate_invalid_flag(
-    rc: int | None,
-    stdout: str,
-    stderr: str,
-    error: str | None,
-) -> CheckResult:
-    if error is not None:
-        return CheckResult("CLI-04", "MUST", "FAIL", error, rc)
-    combined = f"{stdout}\n{stderr}"
-    if TRACEBACK_MARKER in combined:
-        return CheckResult("CLI-04", "MUST", "FAIL", "Unhandled Python traceback on unknown flag", rc)
-    if rc is None:
-        return CheckResult("CLI-04", "MUST", "FAIL", "Unknown flag produced no exit code", rc)
-    if rc < 0:
-        return CheckResult("CLI-04", "MUST", "FAIL", f"Process terminated by signal {-rc} on unknown flag", rc)
-    if rc == 0:
-        return CheckResult("CLI-04", "MUST", "FAIL", "Unknown flag exited with 0 (expected non-zero)", rc)
-    note = "standard usage code" if rc in (2, 64) else "non-zero exit"
-    return CheckResult("CLI-04", "MUST", "PASS", f"Unknown flag rejected with exit {rc} ({note})", rc)
+    """Legacy 4-tuple facade over SubprocessProber."""
+    request = build_probe_request(
+        executable,
+        probe_arguments,
+        timeout_seconds=timeout,
+        disable_color=no_color,
+        use_pty=False,
+    )
+    outcome = SubprocessProber().probe(request)
+    return outcome.exit_code, outcome.stdout, outcome.stderr, outcome.error
 
 
 def check_help(executable: str, timeout: float) -> CheckResult:
-    return evaluate_help(*run_probe(executable, ["--help"], timeout, no_color=False))
+    """Evaluate CLI-01 (--help) via facade aligned with ContractAuditor probe policy."""
+    request = build_probe_request(
+        executable,
+        ("--help",),
+        timeout_seconds=timeout,
+        disable_color=False,
+        use_pty=False,
+    )
+    return evaluate_help_outcome(SubprocessProber().probe(request))
 
 
 def check_version(executable: str, timeout: float) -> CheckResult:
-    return evaluate_version(*run_probe(executable, ["--version"], timeout, no_color=False))
+    """Evaluate CLI-02 (--version) via facade aligned with ContractAuditor probe policy."""
+    request = build_probe_request(
+        executable,
+        ("--version",),
+        timeout_seconds=timeout,
+        disable_color=False,
+        use_pty=False,
+    )
+    return evaluate_version_outcome(SubprocessProber().probe(request))
 
 
-def check_no_color(executable: str, timeout: float) -> CheckResult:
-    return evaluate_no_color(*run_probe(executable, ["--help"], timeout, no_color=True))
+def check_no_color(executable: str, timeout: float, *, use_pty: bool = True) -> CheckResult:
+    """Evaluate CLI-03 (NO_COLOR) via facade aligned with ContractAuditor PTY/stderr policy."""
+    prober = SubprocessProber()
+    baseline_help = prober.probe(
+        build_probe_request(
+            executable,
+            ("--help",),
+            timeout_seconds=timeout,
+            disable_color=False,
+            use_pty=False,
+        )
+    )
+    no_color_help = prober.probe(
+        build_probe_request(
+            executable,
+            ("--help",),
+            timeout_seconds=timeout,
+            disable_color=True,
+            use_pty=use_pty,
+        )
+    )
+    invalid_flag = prober.probe(
+        build_probe_request(
+            executable,
+            (PROBE_UNKNOWN_FLAG,),
+            timeout_seconds=timeout,
+            disable_color=True,
+            use_pty=use_pty,
+        )
+    )
+    baseline_nonempty = baseline_help.error is None and bool(baseline_help.stdout.strip())
+    return evaluate_no_color_outcome(
+        no_color_help,
+        invalid_flag,
+        expect_nonempty_stdout=baseline_nonempty,
+    )
 
 
-def check_invalid_flag(executable: str, timeout: float) -> CheckResult:
-    return evaluate_invalid_flag(*run_probe(executable, [INVALID_FLAG], timeout, no_color=True))
-
-
-def compute_verdict(checks: Sequence[CheckResult], strict: bool) -> str:
-    if any(c.status == "FAIL" for c in checks):
-        return "FAIL"
-    if any(c.status == "WARN" for c in checks):
-        return "FAIL" if strict else "WARN"
-    return "PASS"
+def check_invalid_flag(executable: str, timeout: float, *, use_pty: bool = True) -> CheckResult:
+    """Evaluate CLI-04 (unknown flag) via facade matching AuditConfig default PTY policy."""
+    outcome = SubprocessProber().probe(
+        build_probe_request(
+            executable,
+            (PROBE_UNKNOWN_FLAG,),
+            timeout_seconds=timeout,
+            disable_color=True,
+            use_pty=use_pty,
+        )
+    )
+    return evaluate_invalid_flag_outcome(outcome)
 
 
 def audit_target(target: str, timeout: float, strict: bool) -> TargetReport:
-    resolved, err = resolve_executable(target)
-    if resolved is None:
-        checks = [
-            CheckResult("CLI-01", "MUST", "SKIP", "Skipped: target not executable"),
-            CheckResult("CLI-02", "SHOULD", "SKIP", "Skipped: target not executable"),
-            CheckResult("CLI-03", "MUST", "SKIP", "Skipped: target not executable"),
-            CheckResult("CLI-04", "MUST", "SKIP", "Skipped: target not executable"),
-            CheckResult("CLI-05", "MUST", "FAIL", err or f"Unresolvable target: {target}"),
-        ]
-        return TargetReport(target=target, resolved_path=None, verdict="FAIL", checks=checks)
-
-    checks = [
-        check_help(resolved, timeout),
-        check_version(resolved, timeout),
-        check_no_color(resolved, timeout),
-        check_invalid_flag(resolved, timeout),
-        CheckResult("CLI-05", "MUST", "PASS", f"Resolved executable: {resolved}"),
-    ]
-    verdict = compute_verdict(checks, strict=strict)
-    return TargetReport(target=target, resolved_path=resolved, verdict=verdict, checks=checks)
+    """Audit one target executable through the legacy ContractAuditor facade."""
+    auditor = ContractAuditor(PathExecutableResolver(), SubprocessProber())
+    return auditor.audit_target(target, AuditConfig(timeout_seconds=timeout, strict=strict))
 
 
 def use_color() -> bool:
-    if os.environ.get("NO_COLOR"):
-        return False
-    if os.environ.get("FORCE_COLOR"):
-        return True
-    return sys.stdout.isatty()
-
-
-def colorize(text: str, code: str, enabled: bool) -> str:
-    if not enabled:
-        return text
-    return f"\x1b[{code}m{text}\x1b[0m"
+    """Return automatic terminal color eligibility via legacy alias for should_use_color()."""
+    return should_use_color()
 
 
 def build_payload(reports: Sequence[TargetReport], strict: bool) -> dict[str, object]:
-    counts = {"targets": len(reports), "pass": 0, "warn": 0, "fail": 0, "skip": 0}
-    for report in reports:
-        for check in report.checks:
-            key = check.status.lower()
-            if key in counts:
-                counts[key] += 1
-
-    if any(r.verdict == "FAIL" for r in reports):
-        overall = "FAIL"
-    elif any(r.verdict == "WARN" for r in reports):
-        overall = "FAIL" if strict else "WARN"
-    else:
-        overall = "PASS"
-
-    return {
-        "schema_version": SCHEMA_VERSION,
-        "tool": "cli-audit",
-        "version": __version__,
-        "strict": strict,
-        "verdict": overall,
-        "summary": counts,
-        "results": [
-            {
-                "target": r.target,
-                "resolved_path": r.resolved_path,
-                "verdict": r.verdict,
-                "checks": [asdict(c) for c in r.checks],
-            }
-            for r in reports
-        ],
-    }
+    """Build legacy JSON payload dictionary backed by the typed AuditReport SSOT."""
+    audit_report = build_audit_report(reports, strict=strict)
+    return JsonReportRenderer().to_payload(audit_report)
 
 
-def render_text(payload: dict[str, object], color: bool | None = None) -> str:
-    use_ansi = use_color() if color is None else color
-    status_colors = {"PASS": "32", "WARN": "33", "FAIL": "31", "SKIP": "90"}
-    lines: list[str] = []
-
-    results = payload["results"]
-    assert isinstance(results, list)
-    for item in results:
-        verdict = str(item["verdict"])
-        badge = colorize(f"[{verdict}]", status_colors.get(verdict, "0"), use_ansi)
-        resolved = item["resolved_path"] or "unresolved"
-        lines.append(f"{badge} {item['target']} ({resolved})")
-        for chk in item["checks"]:
-            st = str(chk["status"])
-            st_badge = colorize(f"{st:4s}", status_colors.get(st, "0"), use_ansi)
-            lines.append(f"  {st_badge} {chk['rule_id']} ({chk['level']:6s})  {chk['detail']}")
-
-    summary = payload["summary"]
-    assert isinstance(summary, dict)
-    overall = str(payload["verdict"])
-    overall_badge = colorize(overall, status_colors.get(overall, "0"), use_ansi)
-    lines.append(
-        f"\nSummary: {overall_badge} "
-        f"(targets={summary['targets']}, pass={summary['pass']}, "
-        f"warn={summary['warn']}, fail={summary['fail']}, skip={summary['skip']})"
-    )
-    return "\n".join(lines)
+def render_text(
+    payload: AuditReport | Mapping[str, object],
+    color: bool | None = None,
+) -> str:
+    """Render an AuditReport or legacy mapping payload as sanitized human-readable text."""
+    color_enabled = should_use_color() if color is None else color
+    return TextReportRenderer().render_payload(payload, color_enabled=color_enabled)
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser_kwargs: dict[str, object] = {
-        "prog": "cli-audit",
-        "description": (
-            "Audit CLI executables against POSIX/GNU/NO_COLOR/sysexits/Agent-Ergonomic "
-            "black-box contracts (CLI-01 ~ CLI-05)."
-        ),
-        "epilog": (
-            "Examples:\n"
-            "  cli-audit req-lint\n"
-            "  cli-audit cli-audit req-lint doctree --strict\n"
-            "  cli-audit ./cli-audit.py --json"
-        ),
-        "formatter_class": argparse.RawDescriptionHelpFormatter,
-    }
-    if sys.version_info >= (3, 14):
-        parser_kwargs["color"] = use_color()
-    parser = argparse.ArgumentParser(**parser_kwargs)  # type: ignore[arg-type]
-    parser.add_argument(
-        "targets",
-        nargs="+",
-        help="One or more CLI command names on PATH or explicit executable paths.",
-    )
-    parser.add_argument(
-        "--timeout",
-        type=float,
-        default=DEFAULT_TIMEOUT,
-        help=f"Per-probe subprocess timeout in seconds (default: {DEFAULT_TIMEOUT}).",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="as_json",
-        help="Emit deterministic machine-readable JSON to stdout.",
-    )
-    parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="Treat SHOULD warnings (e.g. missing --version) as audit failures.",
-    )
-    parser.add_argument(
-        "--version",
-        action="version",
-        version=f"%(prog)s {__version__}",
-    )
-    return parser
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
-
-    if not math.isfinite(args.timeout) or args.timeout <= 0:
-        parser.error("--timeout must be a finite positive number")
-
-    reports = [audit_target(target, timeout=args.timeout, strict=args.strict) for target in args.targets]
-    payload = build_payload(reports, strict=args.strict)
-
-    if args.as_json:
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
-    else:
-        print(render_text(payload))
-
-    return 1 if payload["verdict"] == "FAIL" else 0
+__all__ = [
+    "ANSI_ESCAPE_RE",
+    "CLI_AUDIT_VERSION",
+    "CONTROL_CHARS_RE",
+    "CONTROL_CHAR_RUN_PATTERN",
+    "CSI_ESCAPE_PATTERN",
+    "DCS_ESCAPE_PATTERN",
+    "DEFAULT_MAX_OUTPUT_BYTES",
+    "DEFAULT_PROBE_TIMEOUT_SECONDS",
+    "DEFAULT_TIMEOUT",
+    "INVALID_FLAG",
+    "MAX_CONCURRENT_JOBS",
+    "MAX_PROBE_TIMEOUT_SECONDS",
+    "OSC_ESCAPE_PATTERN",
+    "OSC_ESCAPE_RE",
+    "PROBE_UNKNOWN_FLAG",
+    "SCHEMA_VERSION",
+    "TERMINAL_ESCAPE_PATTERN",
+    "TRACEBACK_MARKER",
+    "AuditConfig",
+    "AuditReport",
+    "AuditSummary",
+    "CancellationToken",
+    "CheckResult",
+    "CheckStatus",
+    "ColorPreference",
+    "ContractAuditor",
+    "ExecutableResolver",
+    "FrozenEnv",
+    "IncrementalEscapeScanner",
+    "JsonReportRenderer",
+    "PathExecutableResolver",
+    "ProbeOutcome",
+    "ProbeRequest",
+    "ProcessProber",
+    "ResolvedExecutable",
+    "RuleLevel",
+    "SubprocessProber",
+    "TargetReport",
+    "TerminalColorPolicy",
+    "TextReportRenderer",
+    "Verdict",
+    "__version__",
+    "audit_target",
+    "build_audit_report",
+    "build_clean_env",
+    "build_parser",
+    "build_payload",
+    "build_probe_env",
+    "build_probe_request",
+    "check_help",
+    "check_invalid_flag",
+    "check_no_color",
+    "check_version",
+    "colorize",
+    "compute_verdict",
+    "evaluate_help",
+    "evaluate_help_outcome",
+    "evaluate_invalid_flag",
+    "evaluate_invalid_flag_outcome",
+    "evaluate_no_color",
+    "evaluate_no_color_outcome",
+    "evaluate_version",
+    "evaluate_version_outcome",
+    "extract_preview_line",
+    "find_terminal_escapes",
+    "format_timeout_seconds",
+    "has_unhandled_crash_signature",
+    "main",
+    "render_text",
+    "resolve_executable",
+    "run_probe",
+    "sanitize_surrogates",
+    "sanitize_terminal_text",
+    "should_use_color",
+    "strip_terminal_escapes",
+    "terminate_process_tree",
+    "use_color",
+    "validate_cli_arguments",
+]
 
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ======== 노트 ========
+# 1 패키지 루트 sys.path 인덱스-0 우선 부트스트랩
+#   설명: PYTHONSAFEPATH=1 및 오염된 PYTHONPATH(포이즌 경로가 앞선 경우)에서도 _PACKAGE_ROOT를 sys.path[0]에 강제 배치해 CWE-427 임의 모듈 섀도잉을 차단한다.
+#   관련: CWE-427 (https://cwe.mitre.org/data/definitions/427.html), NIST SP 800-218 SSDF v1.1, Python sys.path Docs, dev-toolchain decision-26
+#   개념: 실행 진입점 경로 격리 · 모듈 섀도잉 방어

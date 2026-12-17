@@ -35,7 +35,7 @@ from typing import Any
 
 try:
     from hypothesis import given, settings
-    from hypothesis import strategies as st
+    from hypothesis import strategies as hyp_strategies
 
     HAS_HYPOTHESIS = True
 except ImportError:
@@ -69,7 +69,7 @@ def load_cli_audit_module() -> ModuleType:
     return module
 
 
-CLI_MOD = load_cli_audit_module()
+CLI_AUDIT_MODULE = load_cli_audit_module()
 
 _EDGE_FRAGMENTS = (
     "",
@@ -128,32 +128,32 @@ def _rand_tricky_text(rng: random.Random, max_parts: int = 8) -> str:
     return "".join(parts)
 
 
-def _rand_rc(rng: random.Random) -> int | None:
+def _random_exit_code(rng: random.Random) -> int | None:
     pool: list[int | None] = [None, -11, -9, -6, -2, -1, 0, 1, 2, 64, 65, 126, 127, 130, 255]
     if rng.random() < 0.7:
         return rng.choice(pool)
     return rng.randint(-64, 300)
 
 
-def _rand_check(rng: random.Random) -> Any:
+def _random_check_result(rng: random.Random) -> Any:
     rule_id, level = rng.choice(RULE_LEVELS)
     status = rng.choice(VALID_STATUSES)
-    return CLI_MOD.CheckResult(
+    return CLI_AUDIT_MODULE.CheckResult(
         rule_id=rule_id,
         level=level,
         status=status,
         detail=f"detail-{rng.randint(0, 99)}",
-        returncode=_rand_rc(rng),
+        returncode=_random_exit_code(rng),
     )
 
 
-def _rand_report(rng: random.Random, idx: int, strict: bool) -> Any:
-    checks = [_rand_check(rng) for _ in range(rng.randint(1, 6))]
-    verdict = CLI_MOD.compute_verdict(checks, strict=strict)
-    resolved = None if verdict == "FAIL" and rng.random() < 0.3 else f"/tmp/tool-{idx}"
-    return CLI_MOD.TargetReport(
-        target=f"tool-{idx}",
-        resolved_path=resolved,
+def _random_report(rng: random.Random, index: int, strict: bool) -> Any:
+    checks = [_random_check_result(rng) for _ in range(rng.randint(1, 6))]
+    verdict = CLI_AUDIT_MODULE.compute_verdict(checks, strict=strict)
+    resolved_path = None if verdict == "FAIL" and rng.random() < 0.3 else f"/tmp/tool-{index}"
+    return CLI_AUDIT_MODULE.TargetReport(
+        target=f"tool-{index}",
+        resolved_path=resolved_path,
         verdict=verdict,
         checks=checks,
     )
@@ -173,13 +173,13 @@ def _make_sh_script(directory: Path, rel_path: str, body: str, executable: bool 
 def _run_cli_audit_json(targets: list[str], strict: bool) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
     env["NO_COLOR"] = "1"
-    cmd = [sys.executable, str(CLI_AUDIT), "--json"]
+    command = [sys.executable, str(CLI_AUDIT), "--json"]
     if strict:
-        cmd.append("--strict")
-    cmd.append("--")
-    cmd.extend(targets)
+        command.append("--strict")
+    command.append("--")
+    command.extend(targets)
     return subprocess.run(
-        cmd,
+        command,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
@@ -190,31 +190,31 @@ def _run_cli_audit_json(targets: list[str], strict: bool) -> subprocess.Complete
 
 
 if HAS_HYPOTHESIS:
-    _TRICKY_TEXT_ST = st.one_of(
-        st.text(max_size=240),
-        st.lists(
-            st.one_of(st.sampled_from(_EDGE_FRAGMENTS), st.text(max_size=40)),
+    _TRICKY_TEXT_STRATEGY = hyp_strategies.one_of(
+        hyp_strategies.text(max_size=240),
+        hyp_strategies.lists(
+            hyp_strategies.one_of(hyp_strategies.sampled_from(_EDGE_FRAGMENTS), hyp_strategies.text(max_size=40)),
             min_size=0,
             max_size=10,
         ).map("".join),
     )
-    _RC_ST = st.one_of(
-        st.none(),
-        st.sampled_from([-11, -9, -6, -1, 0, 1, 2, 64, 65, 127, 130, 255]),
-        st.integers(min_value=-128, max_value=512),
+    _EXIT_CODE_STRATEGY = hyp_strategies.one_of(
+        hyp_strategies.none(),
+        hyp_strategies.sampled_from([-11, -9, -6, -1, 0, 1, 2, 64, 65, 127, 130, 255]),
+        hyp_strategies.integers(min_value=-128, max_value=512),
     )
-    _ERROR_ST = st.one_of(st.none(), st.text(min_size=1, max_size=80))
-    _CHECK_ST = st.builds(
-        CLI_MOD.CheckResult,
-        rule_id=st.sampled_from([r for r, _ in RULE_LEVELS]),
-        level=st.sampled_from(["MUST", "SHOULD"]),
-        status=st.sampled_from(VALID_STATUSES),
-        detail=st.text(
-            alphabet=st.characters(blacklist_categories=("Cc", "Cs")),
+    _ERROR_STRATEGY = hyp_strategies.one_of(hyp_strategies.none(), hyp_strategies.text(min_size=1, max_size=80))
+    _CHECK_RESULT_STRATEGY = hyp_strategies.builds(
+        CLI_AUDIT_MODULE.CheckResult,
+        rule_id=hyp_strategies.sampled_from([rule_id for rule_id, _ in RULE_LEVELS]),
+        level=hyp_strategies.sampled_from(["MUST", "SHOULD"]),
+        status=hyp_strategies.sampled_from(VALID_STATUSES),
+        detail=hyp_strategies.text(
+            alphabet=hyp_strategies.characters(blacklist_categories=("Cc", "Cs")),
             min_size=1,
             max_size=40,
         ),
-        returncode=_RC_ST,
+        returncode=_EXIT_CODE_STRATEGY,
     )
 
 
@@ -223,10 +223,8 @@ class CliAuditPropertyTests(unittest.TestCase):
     _catalog: dict[str, str]
 
     @classmethod
-    def setUpClass(cls) -> None:
-        cls._e2e_tmpdir = tempfile.TemporaryDirectory()
-        root = Path(cls._e2e_tmpdir.name)
-        cls._catalog = {
+    def _build_pass_catalog(cls, root: Path) -> dict[str, str]:
+        return {
             "pass_plain": str(
                 _make_sh_script(
                     root,
@@ -272,6 +270,11 @@ class CliAuditPropertyTests(unittest.TestCase):
                     ),
                 )
             ),
+        }
+
+    @classmethod
+    def _build_nonpass_catalog(cls, root: Path) -> dict[str, str]:
+        return {
             "warn_no_version": str(
                 _make_sh_script(
                     root,
@@ -310,192 +313,231 @@ class CliAuditPropertyTests(unittest.TestCase):
                     ),
                 )
             ),
-            "fail_broken_help": str(
-                _make_sh_script(
-                    root,
-                    "fail-broken-help",
-                    "exit 1\n",
-                )
-            ),
+            "fail_broken_help": str(_make_sh_script(root, "fail-broken-help", "exit 1\n")),
             "fail_unresolved": str(root / "missing-executable"),
         }
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._e2e_tmpdir = tempfile.TemporaryDirectory()
+        root = Path(cls._e2e_tmpdir.name)
+        cls._catalog = {**cls._build_pass_catalog(root), **cls._build_nonpass_catalog(root)}
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls._e2e_tmpdir.cleanup()
 
-    def _assert_preview_invariants(self, text: str, max_len: int) -> None:
-        out = CLI_MOD.extract_preview_line(text, max_len=max_len)
-        self.assertIsInstance(out, str)
-        self.assertLessEqual(len(out), max(0, max_len))
-        self.assertIsNone(CLI_MOD.ANSI_ESCAPE_RE.search(out))
-        self.assertIsNone(CLI_MOD.OSC_ESCAPE_RE.search(out))
-        self.assertNotIn("\n", out)
-        self.assertNotIn("\r", out)
-        self.assertFalse(any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in out))
+    def _assert_preview_invariants(self, text: str, max_length: int) -> None:
+        preview = CLI_AUDIT_MODULE.extract_preview_line(text, max_len=max_length)
+        self.assertIsInstance(preview, str)
+        self.assertLessEqual(len(preview), max(0, max_length))
+        self.assertIsNone(CLI_AUDIT_MODULE.ANSI_ESCAPE_RE.search(preview))
+        self.assertIsNone(CLI_AUDIT_MODULE.OSC_ESCAPE_RE.search(preview))
+        self.assertNotIn("\n", preview)
+        self.assertNotIn("\r", preview)
+        self.assertFalse(any(ord(character) < 32 or 127 <= ord(character) <= 159 for character in preview))
         # Idempotency: f(f(x)) == f(x)
-        self.assertEqual(CLI_MOD.extract_preview_line(out, max_len=max_len), out)
+        self.assertEqual(CLI_AUDIT_MODULE.extract_preview_line(preview, max_len=max_length), preview)
+
+    def _assert_check_serializable(self, expected_rule: str, check_result: Any) -> None:
+        self.assertEqual(check_result.rule_id, expected_rule)
+        self.assertIn(check_result.status, VALID_STATUSES)
+        self.assertTrue(check_result.detail)
+        json.dumps(
+            {
+                "rule_id": check_result.rule_id,
+                "level": check_result.level,
+                "status": check_result.status,
+                "detail": check_result.detail,
+                "returncode": check_result.returncode,
+            },
+            ensure_ascii=False,
+        )
+
+    def _assert_no_color_and_sanitized_details(
+        self,
+        exit_code: int | None,
+        stdout: str,
+        stderr: str,
+        outcomes: tuple[Any, Any, Any],
+    ) -> None:
+        help_first, version_first, color_first = outcomes
+        is_signal_empty = (
+            exit_code is not None
+            and (exit_code < 0 or exit_code > 128)
+            and not stdout.strip()
+            and not stderr.strip()
+        )
+        has_escape = bool(
+            CLI_AUDIT_MODULE.ANSI_ESCAPE_RE.search(stdout)
+            or CLI_AUDIT_MODULE.ANSI_ESCAPE_RE.search(stderr)
+        )
+        self.assertEqual(color_first.status, "FAIL" if (has_escape or is_signal_empty) else "PASS")
+        for check_result in (help_first, version_first):
+            self.assertIsNone(CLI_AUDIT_MODULE.ANSI_ESCAPE_RE.search(check_result.detail))
+            self.assertIsNone(CLI_AUDIT_MODULE.OSC_ESCAPE_RE.search(check_result.detail))
+            self.assertNotIn("\x00", check_result.detail)
+
+    def _assert_error_free_evaluator_contracts(
+        self,
+        exit_code: int | None,
+        stdout: str,
+        stderr: str,
+        outcomes: tuple[Any, Any, Any, Any],
+    ) -> None:
+        help_first, version_first, color_first, invalid_flag_first = outcomes
+        has_tb = CLI_AUDIT_MODULE.TRACEBACK_MARKER in stdout or CLI_AUDIT_MODULE.TRACEBACK_MARKER in stderr
+        if has_tb:
+            self.assertEqual(help_first.status, "FAIL")
+            self.assertEqual(version_first.status, "FAIL")
+            self.assertEqual(invalid_flag_first.status, "FAIL")
+        if exit_code is None or exit_code <= 0 or exit_code in (126, 127) or exit_code > 128:
+            self.assertEqual(invalid_flag_first.status, "FAIL")
+        if exit_code == 0 and not has_tb:
+            self.assertNotIn("signal", invalid_flag_first.detail)
+            self.assertIn("exited with 0", invalid_flag_first.detail)
+        self._assert_no_color_and_sanitized_details(exit_code, stdout, stderr, (help_first, version_first, color_first))
 
     def _assert_evaluator_invariants(
         self,
-        rc: int | None,
+        exit_code: int | None,
         stdout: str,
         stderr: str,
         error: str | None,
     ) -> None:
-        h1 = CLI_MOD.evaluate_help(rc, stdout, stderr, error)
-        h2 = CLI_MOD.evaluate_help(rc, stdout, stderr, error)
-        v1 = CLI_MOD.evaluate_version(rc, stdout, stderr, error)
-        v2 = CLI_MOD.evaluate_version(rc, stdout, stderr, error)
-        c1 = CLI_MOD.evaluate_no_color(rc, stdout, stderr, error)
-        c2 = CLI_MOD.evaluate_no_color(rc, stdout, stderr, error)
-        i1 = CLI_MOD.evaluate_invalid_flag(rc, stdout, stderr, error)
-        i2 = CLI_MOD.evaluate_invalid_flag(rc, stdout, stderr, error)
+        help_first = CLI_AUDIT_MODULE.evaluate_help(exit_code, stdout, stderr, error)
+        version_first = CLI_AUDIT_MODULE.evaluate_version(exit_code, stdout, stderr, error)
+        color_first = CLI_AUDIT_MODULE.evaluate_no_color(exit_code, stdout, stderr, error)
+        invalid_flag_first = CLI_AUDIT_MODULE.evaluate_invalid_flag(exit_code, stdout, stderr, error)
 
-        self.assertEqual(h1, h2)
-        self.assertEqual(v1, v2)
-        self.assertEqual(c1, c2)
-        self.assertEqual(i1, i2)
+        self.assertEqual(help_first, CLI_AUDIT_MODULE.evaluate_help(exit_code, stdout, stderr, error))
+        self.assertEqual(version_first, CLI_AUDIT_MODULE.evaluate_version(exit_code, stdout, stderr, error))
+        self.assertEqual(color_first, CLI_AUDIT_MODULE.evaluate_no_color(exit_code, stdout, stderr, error))
+        self.assertEqual(invalid_flag_first, CLI_AUDIT_MODULE.evaluate_invalid_flag(exit_code, stdout, stderr, error))
 
-        for expected_rule, res in (("CLI-01", h1), ("CLI-02", v1), ("CLI-03", c1), ("CLI-04", i1)):
-            self.assertEqual(res.rule_id, expected_rule)
-            self.assertIn(res.status, VALID_STATUSES)
-            self.assertTrue(res.detail)
-            json.dumps(
-                {
-                    "rule_id": res.rule_id,
-                    "level": res.level,
-                    "status": res.status,
-                    "detail": res.detail,
-                    "returncode": res.returncode,
-                },
-                ensure_ascii=False,
-            )
+        for expected_rule, check_result in (
+            ("CLI-01", help_first),
+            ("CLI-02", version_first),
+            ("CLI-03", color_first),
+            ("CLI-04", invalid_flag_first),
+        ):
+            self._assert_check_serializable(expected_rule, check_result)
 
         if error is None:
-            has_tb = CLI_MOD.TRACEBACK_MARKER in stdout or CLI_MOD.TRACEBACK_MARKER in stderr
-            if has_tb:
-                self.assertEqual(h1.status, "FAIL")
-                self.assertEqual(v1.status, "WARN")
-                self.assertEqual(i1.status, "FAIL")
-            if rc is None or rc <= 0:
-                self.assertEqual(i1.status, "FAIL")
-            if CLI_MOD.ANSI_ESCAPE_RE.search(stdout) or CLI_MOD.ANSI_ESCAPE_RE.search(stderr):
-                self.assertEqual(c1.status, "FAIL")
-            else:
-                self.assertEqual(c1.status, "PASS")
-            for res in (h1, v1):
-                self.assertIsNone(CLI_MOD.ANSI_ESCAPE_RE.search(res.detail))
-                self.assertIsNone(CLI_MOD.OSC_ESCAPE_RE.search(res.detail))
-                self.assertNotIn("\x00", res.detail)
+            self._assert_error_free_evaluator_contracts(
+                exit_code,
+                stdout,
+                stderr,
+                (help_first, version_first, color_first, invalid_flag_first),
+            )
 
-    def _assert_verdict_invariants(self, checks: list[Any], perm: list[Any], strict: bool) -> None:
-        v1 = CLI_MOD.compute_verdict(checks, strict=strict)
-        v2 = CLI_MOD.compute_verdict(checks, strict=strict)
-        v_perm = CLI_MOD.compute_verdict(perm, strict=strict)
-        self.assertEqual(v1, v2)
-        self.assertEqual(v1, v_perm)
+    def _assert_verdict_invariants(self, checks: list[Any], permuted_checks: list[Any], strict: bool) -> None:
+        verdict_first = CLI_AUDIT_MODULE.compute_verdict(checks, strict=strict)
+        verdict_second = CLI_AUDIT_MODULE.compute_verdict(checks, strict=strict)
+        permuted_verdict = CLI_AUDIT_MODULE.compute_verdict(permuted_checks, strict=strict)
+        self.assertEqual(verdict_first, verdict_second)
+        self.assertEqual(verdict_first, permuted_verdict)
 
-        v_relaxed = CLI_MOD.compute_verdict(checks, strict=False)
-        v_strict = CLI_MOD.compute_verdict(checks, strict=True)
-        self.assertGreaterEqual(SEVERITY[v_strict], SEVERITY[v_relaxed])
+        relaxed_verdict = CLI_AUDIT_MODULE.compute_verdict(checks, strict=False)
+        strict_verdict = CLI_AUDIT_MODULE.compute_verdict(checks, strict=True)
+        self.assertGreaterEqual(SEVERITY[strict_verdict], SEVERITY[relaxed_verdict])
 
-        fail_chk = CLI_MOD.CheckResult("CLI-01", "MUST", "FAIL", "forced fail", 1)
-        warn_chk = CLI_MOD.CheckResult("CLI-02", "SHOULD", "WARN", "forced warn", 1)
-        pass_chk = CLI_MOD.CheckResult("CLI-05", "MUST", "PASS", "ok", 0)
+        forced_fail_check = CLI_AUDIT_MODULE.CheckResult("CLI-01", "MUST", "FAIL", "forced fail", 1)
+        forced_warn_check = CLI_AUDIT_MODULE.CheckResult("CLI-02", "SHOULD", "WARN", "forced warn", 1)
+        forced_pass_check = CLI_AUDIT_MODULE.CheckResult("CLI-05", "MUST", "PASS", "ok", 0)
 
-        self.assertEqual(CLI_MOD.compute_verdict([*checks, fail_chk], strict=strict), "FAIL")
-        with_warn = CLI_MOD.compute_verdict([*checks, warn_chk], strict=strict)
-        self.assertGreaterEqual(SEVERITY[with_warn], SEVERITY[v1])
+        self.assertEqual(CLI_AUDIT_MODULE.compute_verdict([*checks, forced_fail_check], strict=strict), "FAIL")
+        with_warn = CLI_AUDIT_MODULE.compute_verdict([*checks, forced_warn_check], strict=strict)
+        self.assertGreaterEqual(SEVERITY[with_warn], SEVERITY[verdict_first])
         self.assertGreaterEqual(SEVERITY[with_warn], SEVERITY["FAIL" if strict else "WARN"])
-        with_pass = CLI_MOD.compute_verdict([*checks, pass_chk], strict=strict)
-        self.assertEqual(with_pass, v1)
+        with_pass = CLI_AUDIT_MODULE.compute_verdict([*checks, forced_pass_check], strict=strict)
+        self.assertEqual(with_pass, verdict_first)
 
-    def _assert_payload_invariants(self, reports: list[Any], perm: list[Any], strict: bool) -> None:
-        p1 = CLI_MOD.build_payload(reports, strict=strict)
-        p2 = CLI_MOD.build_payload(reports, strict=strict)
-        p_perm = CLI_MOD.build_payload(perm, strict=strict)
+    def _assert_payload_invariants(self, reports: list[Any], permuted_reports: list[Any], strict: bool) -> None:
+        payload_first = CLI_AUDIT_MODULE.build_payload(reports, strict=strict)
+        payload_second = CLI_AUDIT_MODULE.build_payload(reports, strict=strict)
+        permuted_payload = CLI_AUDIT_MODULE.build_payload(permuted_reports, strict=strict)
 
-        self.assertEqual(p1, p2)
-        self.assertEqual(p1["verdict"], p_perm["verdict"])
-        self.assertEqual(p1["summary"], p_perm["summary"])
+        self.assertEqual(payload_first, payload_second)
+        self.assertEqual(payload_first["verdict"], permuted_payload["verdict"])
+        self.assertEqual(payload_first["summary"], permuted_payload["summary"])
 
-        summary = p1["summary"]
+        summary = payload_first["summary"]
         assert isinstance(summary, dict)
         self.assertEqual(summary["targets"], len(reports))
-        total_checks = sum(len(r.checks) for r in reports)
+        total_checks = sum(len(report.checks) for report in reports)
         self.assertEqual(
             summary["pass"] + summary["warn"] + summary["fail"] + summary["skip"],
             total_checks,
         )
 
         # Strict monotonicity
-        p_relaxed = CLI_MOD.build_payload(reports, strict=False)
-        p_strict = CLI_MOD.build_payload(reports, strict=True)
-        self.assertGreaterEqual(SEVERITY[str(p_strict["verdict"])], SEVERITY[str(p_relaxed["verdict"])])
+        relaxed_payload = CLI_AUDIT_MODULE.build_payload(reports, strict=False)
+        strict_payload = CLI_AUDIT_MODULE.build_payload(reports, strict=True)
+        self.assertGreaterEqual(SEVERITY[str(strict_payload["verdict"])], SEVERITY[str(relaxed_payload["verdict"])])
 
         # Monotonicity on adding FAIL / WARN target reports
-        fail_report = CLI_MOD.TargetReport(
+        fail_report = CLI_AUDIT_MODULE.TargetReport(
             target="forced-fail",
             resolved_path=None,
             verdict="FAIL",
-            checks=[CLI_MOD.CheckResult("CLI-05", "MUST", "FAIL", "missing")],
+            checks=[CLI_AUDIT_MODULE.CheckResult("CLI-05", "MUST", "FAIL", "missing")],
         )
-        warn_report = CLI_MOD.TargetReport(
+        warn_report = CLI_AUDIT_MODULE.TargetReport(
             target="forced-warn",
             resolved_path="/tmp/warn",
             verdict="WARN",
-            checks=[CLI_MOD.CheckResult("CLI-02", "SHOULD", "WARN", "no version")],
+            checks=[CLI_AUDIT_MODULE.CheckResult("CLI-02", "SHOULD", "WARN", "no version")],
         )
-        self.assertEqual(CLI_MOD.build_payload([*reports, fail_report], strict=strict)["verdict"], "FAIL")
-        after_warn = str(CLI_MOD.build_payload([*reports, warn_report], strict=strict)["verdict"])
-        self.assertGreaterEqual(SEVERITY[after_warn], SEVERITY[str(p1["verdict"])])
+        self.assertEqual(CLI_AUDIT_MODULE.build_payload([*reports, fail_report], strict=strict)["verdict"], "FAIL")
+        after_warn = str(CLI_AUDIT_MODULE.build_payload([*reports, warn_report], strict=strict)["verdict"])
+        self.assertGreaterEqual(SEVERITY[after_warn], SEVERITY[str(payload_first["verdict"])])
         if strict:
             self.assertEqual(after_warn, "FAIL")
 
         # JSON determinism & plain-text render crash-freedom
-        dumped = json.dumps(p1, ensure_ascii=False, indent=2)
-        self.assertEqual(json.loads(dumped), p1)
-        rendered_1 = CLI_MOD.render_text(p1, color=False)
-        rendered_2 = CLI_MOD.render_text(p1, color=False)
-        self.assertEqual(rendered_1, rendered_2)
-        self.assertNotIn("\x1b[", rendered_1)
+        dumped = json.dumps(payload_first, ensure_ascii=False, indent=2)
+        self.assertEqual(json.loads(dumped), payload_first)
+        rendered_first = CLI_AUDIT_MODULE.render_text(payload_first, color=False)
+        rendered_second = CLI_AUDIT_MODULE.render_text(payload_first, color=False)
+        self.assertEqual(rendered_first, rendered_second)
+        self.assertNotIn("\x1b[", rendered_first)
 
     def _assert_resolve_invariants(self, raw_target: str) -> None:
-        r1 = CLI_MOD.resolve_executable(raw_target)
-        r2 = CLI_MOD.resolve_executable(raw_target)
-        self.assertEqual(r1, r2)
-        resolved, err = r1
-        if resolved is None:
-            self.assertIsInstance(err, str)
-            self.assertTrue(err)
+        first_resolution = CLI_AUDIT_MODULE.resolve_executable(raw_target)
+        second_resolution = CLI_AUDIT_MODULE.resolve_executable(raw_target)
+        self.assertEqual(first_resolution, second_resolution)
+        resolved_path, resolution_error = first_resolution
+        if resolved_path is None:
+            self.assertIsInstance(resolution_error, str)
+            self.assertTrue(resolution_error)
         else:
-            self.assertIsNone(err)
-            self.assertTrue(resolved)
+            self.assertIsNone(resolution_error)
+            self.assertTrue(resolved_path)
 
     def _assert_e2e_subset_invariants(self, keys: list[str], strict: bool) -> None:
-        targets = [self._catalog[k] for k in keys]
-        run1 = _run_cli_audit_json(targets, strict=strict)
-        run2 = _run_cli_audit_json(targets, strict=strict)
-        self.assertEqual(run1.returncode, run2.returncode)
-        self.assertEqual(run1.stdout, run2.stdout)
-        self.assertEqual(run1.stderr, run2.stderr)
+        targets = [self._catalog[key] for key in keys]
+        run_first = _run_cli_audit_json(targets, strict=strict)
+        run_second = _run_cli_audit_json(targets, strict=strict)
+        self.assertEqual(run_first.returncode, run_second.returncode)
+        self.assertEqual(run_first.stdout, run_second.stdout)
+        self.assertEqual(run_first.stderr, run_second.stderr)
 
-        payload1 = json.loads(run1.stdout)
-        payload2 = json.loads(run2.stdout)
-        self.assertEqual(payload1, payload2)
-        self.assertEqual(run1.returncode, 1 if payload1["verdict"] == "FAIL" else 0)
+        payload_first = json.loads(run_first.stdout)
+        payload_second = json.loads(run_second.stdout)
+        self.assertEqual(payload_first, payload_second)
+        self.assertEqual(run_first.returncode, 1 if payload_first["verdict"] == "FAIL" else 0)
 
         # Order independence (reversed order)
-        rev_targets = list(reversed(targets))
-        run_rev = _run_cli_audit_json(rev_targets, strict=strict)
-        payload_rev = json.loads(run_rev.stdout)
-        self.assertEqual(run_rev.returncode, run1.returncode)
-        self.assertEqual(payload_rev["verdict"], payload1["verdict"])
-        self.assertEqual(payload_rev["summary"], payload1["summary"])
-        by_target_1 = {item["target"]: item for item in payload1["results"]}
-        by_target_rev = {item["target"]: item for item in payload_rev["results"]}
-        self.assertEqual(by_target_1, by_target_rev)
+        reversed_targets = list(reversed(targets))
+        reversed_run = _run_cli_audit_json(reversed_targets, strict=strict)
+        reversed_payload = json.loads(reversed_run.stdout)
+        self.assertEqual(reversed_run.returncode, run_first.returncode)
+        self.assertEqual(reversed_payload["verdict"], payload_first["verdict"])
+        self.assertEqual(reversed_payload["summary"], payload_first["summary"])
+        results_by_target_first = {item["target"]: item for item in payload_first["results"]}
+        results_by_target_reversed = {item["target"]: item for item in reversed_payload["results"]}
+        self.assertEqual(results_by_target_first, results_by_target_reversed)
 
         # Monotonicity: appending a failing CLI never reverts to PASS/WARN
         with_fail = _run_cli_audit_json([*targets, self._catalog["fail_ansi_leak"]], strict=strict)
@@ -506,37 +548,42 @@ class CliAuditPropertyTests(unittest.TestCase):
     if HAS_HYPOTHESIS:
 
         @settings(database=None, max_examples=150, deadline=None)
-        @given(text=_TRICKY_TEXT_ST, max_len=st.integers(min_value=0, max_value=120))
-        def test_extract_preview_line_invariants(self, text: str, max_len: int) -> None:
-            self._assert_preview_invariants(text, max_len)
+        @given(text=_TRICKY_TEXT_STRATEGY, max_length=hyp_strategies.integers(min_value=0, max_value=120))
+        def test_extract_preview_line_invariants(self, text: str, max_length: int) -> None:
+            self._assert_preview_invariants(text, max_length)
 
         @settings(database=None, max_examples=150, deadline=None)
-        @given(rc=_RC_ST, stdout=_TRICKY_TEXT_ST, stderr=_TRICKY_TEXT_ST, error=_ERROR_ST)
+        @given(
+            exit_code=_EXIT_CODE_STRATEGY,
+            stdout=_TRICKY_TEXT_STRATEGY,
+            stderr=_TRICKY_TEXT_STRATEGY,
+            error=_ERROR_STRATEGY,
+        )
         def test_probe_evaluators_crash_free_idempotent_and_contracts(
             self,
-            rc: int | None,
+            exit_code: int | None,
             stdout: str,
             stderr: str,
             error: str | None,
         ) -> None:
-            self._assert_evaluator_invariants(rc, stdout, stderr, error)
+            self._assert_evaluator_invariants(exit_code, stdout, stderr, error)
 
         @settings(database=None, max_examples=150, deadline=None)
-        @given(checks=st.lists(_CHECK_ST, min_size=0, max_size=12), strict=st.booleans(), data=st.data())
+        @given(checks=hyp_strategies.lists(_CHECK_RESULT_STRATEGY, min_size=0, max_size=12), strict=hyp_strategies.booleans(), data=hyp_strategies.data())
         def test_compute_verdict_permutation_and_monotonicity(
             self,
             checks: list[Any],
             strict: bool,
             data: Any,
         ) -> None:
-            perm = data.draw(st.permutations(checks))
-            self._assert_verdict_invariants(checks, perm, strict)
+            permuted_checks = data.draw(hyp_strategies.permutations(checks))
+            self._assert_verdict_invariants(checks, permuted_checks, strict)
 
         @settings(database=None, max_examples=120, deadline=None)
         @given(
-            check_groups=st.lists(st.lists(_CHECK_ST, min_size=1, max_size=6), min_size=0, max_size=8),
-            strict=st.booleans(),
-            data=st.data(),
+            check_groups=hyp_strategies.lists(hyp_strategies.lists(_CHECK_RESULT_STRATEGY, min_size=1, max_size=6), min_size=0, max_size=8),
+            strict=hyp_strategies.booleans(),
+            data=hyp_strategies.data(),
         )
         def test_build_payload_permutation_monotonicity_and_render_invariants(
             self,
@@ -545,22 +592,22 @@ class CliAuditPropertyTests(unittest.TestCase):
             data: Any,
         ) -> None:
             reports = [
-                CLI_MOD.TargetReport(
-                    target=f"target-{idx}",
-                    resolved_path=f"/bin/target-{idx}",
-                    verdict=CLI_MOD.compute_verdict(group, strict=strict),
+                CLI_AUDIT_MODULE.TargetReport(
+                    target=f"target-{index}",
+                    resolved_path=f"/bin/target-{index}",
+                    verdict=CLI_AUDIT_MODULE.compute_verdict(group, strict=strict),
                     checks=group,
                 )
-                for idx, group in enumerate(check_groups)
+                for index, group in enumerate(check_groups)
             ]
-            perm = data.draw(st.permutations(reports))
-            self._assert_payload_invariants(reports, perm, strict)
+            permuted_reports = data.draw(hyp_strategies.permutations(reports))
+            self._assert_payload_invariants(reports, permuted_reports, strict)
 
         @settings(database=None, max_examples=150, deadline=None)
         @given(
-            raw_target=st.one_of(
-                _TRICKY_TEXT_ST,
-                st.sampled_from(["", "\x00", "/bin/ls\x00", "~", "/" + "a" * 5000, "./missing/한글 공백"]),
+            raw_target=hyp_strategies.one_of(
+                _TRICKY_TEXT_STRATEGY,
+                hyp_strategies.sampled_from(["", "\x00", "/bin/ls\x00", "~", "/" + "a" * 5000, "./missing/한글 공백"]),
             )
         )
         def test_resolve_executable_arbitrary_inputs_never_crash(self, raw_target: str) -> None:
@@ -568,8 +615,8 @@ class CliAuditPropertyTests(unittest.TestCase):
 
         @settings(database=None, max_examples=15, deadline=None)
         @given(
-            keys=st.lists(
-                st.sampled_from(
+            keys=hyp_strategies.lists(
+                hyp_strategies.sampled_from(
                     [
                         "pass_plain",
                         "pass_ansi_aware",
@@ -585,7 +632,7 @@ class CliAuditPropertyTests(unittest.TestCase):
                 max_size=4,
                 unique=True,
             ),
-            strict=st.booleans(),
+            strict=hyp_strategies.booleans(),
         )
         def test_end_to_end_cli_idempotency_order_independence_and_monotonicity(
             self,
@@ -604,30 +651,30 @@ class CliAuditPropertyTests(unittest.TestCase):
         def test_probe_evaluators_crash_free_idempotent_and_contracts(self) -> None:
             rng = random.Random(20261212)
             for _ in range(FALLBACK_ITERATIONS):
-                err = None if rng.random() < 0.8 else f"err-{rng.randint(0, 99)}"
+                error_text = None if rng.random() < 0.8 else f"err-{rng.randint(0, 99)}"
                 self._assert_evaluator_invariants(
-                    _rand_rc(rng),
+                    _random_exit_code(rng),
                     _rand_tricky_text(rng),
                     _rand_tricky_text(rng),
-                    err,
+                    error_text,
                 )
 
         def test_compute_verdict_permutation_and_monotonicity(self) -> None:
             rng = random.Random(20261213)
             for _ in range(FALLBACK_ITERATIONS):
-                checks = [_rand_check(rng) for _ in range(rng.randint(0, 12))]
-                perm = list(checks)
-                rng.shuffle(perm)
-                self._assert_verdict_invariants(checks, perm, rng.choice([False, True]))
+                checks = [_random_check_result(rng) for _ in range(rng.randint(0, 12))]
+                permuted_checks = list(checks)
+                rng.shuffle(permuted_checks)
+                self._assert_verdict_invariants(checks, permuted_checks, rng.choice([False, True]))
 
         def test_build_payload_permutation_monotonicity_and_render_invariants(self) -> None:
             rng = random.Random(20261214)
             for _ in range(FALLBACK_ITERATIONS):
                 strict = rng.choice([False, True])
-                reports = [_rand_report(rng, idx, strict) for idx in range(rng.randint(0, 8))]
-                perm = list(reports)
-                rng.shuffle(perm)
-                self._assert_payload_invariants(reports, perm, strict)
+                reports = [_random_report(rng, index, strict) for index in range(rng.randint(0, 8))]
+                permuted_reports = list(reports)
+                rng.shuffle(permuted_reports)
+                self._assert_payload_invariants(reports, permuted_reports, strict)
 
         def test_resolve_executable_arbitrary_inputs_never_crash(self) -> None:
             rng = random.Random(20261215)
