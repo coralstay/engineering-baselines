@@ -71,7 +71,7 @@
         "agent-orchestrator plan --json AO-1",
         "work-order --dry-run --json coralstay-software-factory/components/claude-code-agile-hooks | agent-orchestrator plan --from-stdin --json | jq ."
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "agile-hooks-install",
@@ -92,7 +92,7 @@
         "agile-hooks-install --doctor --json",
         "agile-hooks-install --doctor --format ndjson | jq ."
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "build-diagrams",
@@ -113,7 +113,7 @@
         "build-diagrams --dry-run --json",
         "build-diagrams --dry-run --format ndjson | build-diagrams --from-stdin --dry-run --json"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료(--files-from - 하위 호환 유지)"
+      "migration_notes": "CLI-01~CLI-09 준수 완료(--files-from - 하위 호환 유지)"
     },
     {
       "cmd": "central-docs",
@@ -131,10 +131,10 @@
       "stdout_types": ["path-list", "status-report"],
       "pipe_probe": "--launchd-status --json",
       "examples": [
-        "central-docs --launchd-status --json",
+        "central-docs -f decision --json",
         "central-docs -f decision --format ndjson | jq -r '.path'"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "ck",
@@ -155,7 +155,7 @@
         "ck query --json",
         "ck query --format ndjson | jq -r '.path'"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "cli-audit",
@@ -176,7 +176,7 @@
         "cli-audit --catalog --help-contract --strict",
         "cli-catalog list --kind self --json | cli-audit --from-stdin --strict --json"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "cli-catalog",
@@ -198,7 +198,7 @@
         "cli-catalog list --kind builtin",
         "cli-catalog list --kind self --json | cli-audit --from-stdin --strict"
       ],
-      "migration_notes": "CLI-01~CLI-08 기준 레퍼런스 구현"
+      "migration_notes": "CLI-01~CLI-09 기준 레퍼런스 구현"
     },
     {
       "cmd": "dev-toolchain",
@@ -219,7 +219,7 @@
         "dev-toolchain runtime matrix --json",
         "dev-toolchain workspace tools status --json | jq '.summary'"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "dev-toolchain-uninstall",
@@ -240,7 +240,7 @@
         "dev-toolchain-uninstall --dry-run --yes --json",
         "dev-toolchain-uninstall --dry-run --yes --json | jq '.summary'"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "eng-standards",
@@ -261,7 +261,7 @@
         "eng-standards list --json",
         "eng-standards search \"ISO 29119\" --format ndjson | jq -r '.path'"
       ],
-      "migration_notes": "CLI-01~CLI-08 표준 신규 구현"
+      "migration_notes": "CLI-01~CLI-09 표준 신규 구현"
     },
     {
       "cmd": "git-commit-tool",
@@ -282,7 +282,7 @@
         "git-commit-tool status --json cli-showcase",
         "git-commit-tool install --dry-run --json cli-showcase | jq '.summary'"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "krayctl",
@@ -303,7 +303,7 @@
         "krayctl proto list --json",
         "krayctl proto list --format ndjson | jq ."
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "req-lint",
@@ -324,7 +324,7 @@
         "req-lint stats --json dev-tools/requirements-engineering/templates/srs-ears-template.md",
         "source-header status --format ndjson dev-tools/requirements-engineering/templates/srs-ears-template.md | req-lint check --from-stdin --strict --json"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료(--files-from - 하위 호환 유지)"
+      "migration_notes": "CLI-01~CLI-09 준수 완료(--files-from - 하위 호환 유지)"
     },
     {
       "cmd": "source-header",
@@ -342,10 +342,10 @@
       "stdout_types": ["path-list", "audit-report"],
       "pipe_probe": "status --json {repo}",
       "examples": [
-        "source-header lint --strict --json .",
+        "source-header lint --strict --json dev-tools/source-header",
         "eng-standards list --format ndjson | source-header lint --from-stdin --json"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료(--files-from - 하위 호환 유지)"
+      "migration_notes": "CLI-01~CLI-09 준수 완료(--files-from - 하위 호환 유지)"
     },
     {
       "cmd": "troubleshooting",
@@ -366,7 +366,7 @@
         "troubleshooting list --json",
         "troubleshooting search \"short read\" --format ndjson | jq -r '.path'"
       ],
-      "migration_notes": "CLI-01~CLI-08 표준 신규 구현"
+      "migration_notes": "CLI-01~CLI-09 표준 신규 구현"
     },
     {
       "cmd": "upkeep",
@@ -387,7 +387,7 @@
         "upkeep status --json",
         "upkeep runbooks --format ndjson | jq -r '.path'"
       ],
-      "migration_notes": "CLI-01~CLI-08 표준 신규 구현"
+      "migration_notes": "CLI-01~CLI-09 표준 신규 구현"
     },
     {
       "cmd": "work-order",
@@ -408,7 +408,7 @@
         "work-order --dry-run --json coralstay-software-factory/components/claude-code-agile-hooks",
         "work-order --dry-run --json coralstay-software-factory/components/claude-code-agile-hooks | agent-orchestrator plan --from-stdin --json"
       ],
-      "migration_notes": "CLI-01~CLI-08 준수 완료"
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     }
   ],
   "oss_commands": [
@@ -427,7 +427,7 @@
     { "cmd": "gitleaks", "kind": "oss", "origin": "oss-bundle", "domain": "security", "summary": "Git 스테이징·이력 비밀정보 유출 스캐너" },
     { "cmd": "hyperfine", "kind": "oss", "origin": "oss-bundle", "domain": "testing", "summary": "명령줄 실행 시간 통계 벤치마커" },
     { "cmd": "infracost", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "Terraform 클라우드 비용 예측기" },
-    { "cmd": "jq", "kind": "oss", "origin": "oss-bundle", "domain": "pipe", "summary": "오픈소스 고정 번들(@oss) JSON 스트림 질의·변환 파이프 프로세서" },
+    { "cmd": "jq", "kind": "oss", "origin": "os-builtin", "domain": "pipe", "summary": "macOS 기본 시스템(/usr/bin/jq) JSON 스트림 질의·변환 파이프 프로세서" },
     { "cmd": "k3d", "kind": "oss", "origin": "oss-bundle", "domain": "container", "summary": "로컬 경량 Kubernetes(k3s) 클러스터 관리기" },
     { "cmd": "k6", "kind": "oss", "origin": "oss-bundle", "domain": "testing", "summary": "부하·성능 테스트 실행기" },
     { "cmd": "kubeconform", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "Kubernetes 매니페스트 스키마 검증기" },

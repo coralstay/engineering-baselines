@@ -223,7 +223,7 @@ def verify_catalog_integrity(
     """Verify catalog schema integrity, schema files presence, and optional ~/githubs/bin parity."""
     try:
         raw_data = json.loads(catalog_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as read_error:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as read_error:
         failure = {"code": "CATALOG_UNREADABLE", "severity": "FAIL", "target": str(catalog_path), "message": str(read_error)}
         return "FAIL", {"catalog": str(catalog_path), "errors": 1, "warnings": 0}, [failure]
 
@@ -313,9 +313,12 @@ def read_stdin_command_names(stdin_stream: TextIO, *, max_bytes: int = 2 * 1024 
             raise ValueError(f"--from-stdin exceeds {max_bytes} bytes limit")
         chunks.append(chunk)
     try:
-        return parse_stdin_command_names("".join(chunks))
+        names = parse_stdin_command_names("".join(chunks))
     except json.JSONDecodeError as decode_error:
         raise ValueError(f"Invalid JSON/NDJSON on --from-stdin: {decode_error.msg}") from decode_error
+    if any("\x00" in name for name in names):
+        raise ValueError("--from-stdin contains NUL byte")
+    return names
 
 
 def _verify_bin_directory_parity(raw_data: dict[str, Any], bin_dir: Path) -> list[dict[str, Any]]:
