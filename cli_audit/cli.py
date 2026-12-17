@@ -46,7 +46,11 @@ from cli_audit.models import (
     ColorPreference,
     Verdict,
 )
-from cli_audit.pipe_rules import read_pipe_targets
+from cli_audit.pipe_rules import (
+    default_catalog_path_str,
+    read_pipe_targets,
+    resolve_catalog_audit_plan,
+)
 from cli_audit.probe import SubprocessProber
 from cli_audit.render import JsonReportRenderer, TerminalColorPolicy, TextReportRenderer
 from cli_audit.resolver import PathExecutableResolver
@@ -72,12 +76,29 @@ def _register_pipe_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--pipe-probe",
         default=None,
-        help="Optional argument string to probe CLI-06 pipe JSON/NDJSON envelope contract.",
+        help="Optional argument string to probe CLI-06/CLI-07 pipe JSON/NDJSON schema contract.",
     )
     parser.add_argument(
         "--targets-from",
         default=None,
-        help="Read target CLI names/paths from stdin ('-') via plain lines, AE-01 JSON, or NDJSON.",
+        help="Legacy alias: read target CLI names/paths from stdin ('-').",
+    )
+    parser.add_argument(
+        "--from-stdin",
+        action="store_true",
+        help="Read target CLI names/paths from stdin via plain lines, AE-01 JSON, or NDJSON.",
+    )
+    parser.add_argument(
+        "--catalog",
+        nargs="?",
+        const=default_catalog_path_str(),
+        default=None,
+        help="Audit self-made commands declared in bin-cli-catalog.json with per-tool CLI-06/CLI-07 probes.",
+    )
+    parser.add_argument(
+        "--help-contract",
+        action="store_true",
+        help="Evaluate CLI-08 unified 6-section --help contract (Usage/Examples/Options/Exit Codes).",
     )
 
 
@@ -134,6 +155,7 @@ def _register_cli_arguments(parser: argparse.ArgumentParser) -> None:
         help="Use pipes instead of a POSIX PTY when probing CLI-03 (NO_COLOR=1).",
     )
     parser.add_argument(
+        "-V",
         "--version",
         action="version",
         version=f"%(prog)s {CLI_AUDIT_VERSION}",
@@ -150,12 +172,22 @@ def build_parser(color_enabled: bool | None = None) -> argparse.ArgumentParser:
     parser_options: dict[str, Any] = {
         "prog": "cli-audit",
         "description": (
-            "Audit CLI executables against POSIX/GNU/NO_COLOR/sysexits/Agent-Ergonomic "
-            "black-box contracts (CLI-01 ~ CLI-05).\n\n"
+            "cli-audit — Audit CLI executables against POSIX/GNU/NO_COLOR/JSON Schema/help "
+            "black-box contracts (CLI-01 ~ CLI-08).\n\n"
             "Examples:\n"
-            "  cli-audit req-lint\n"
-            "  cli-audit cli-audit req-lint doctree --strict\n"
-            "  cli-audit ./cli-audit.py --json --jobs 4"
+            "  cli-audit req-lint --strict\n"
+            "  cli-audit --catalog --strict\n"
+            "  cli-catalog list --kind self --json | cli-audit --from-stdin --strict --json"
+        ),
+        "epilog": (
+            "Exit Codes:\n"
+            "  0    All evaluated targets passed\n"
+            "  1    One or more contract checks failed (or WARN under --strict)\n"
+            "  2    Invalid CLI arguments or catalog/stdin input error\n"
+            "  130  Interrupted by SIGINT\n"
+            "  141  Downstream pipe closed (SIGPIPE)\n\n"
+            "Environment:\n"
+            "  NO_COLOR   Disable ANSI escape sequences when non-empty"
         ),
         "formatter_class": argparse.RawDescriptionHelpFormatter,
     }
@@ -180,8 +212,9 @@ def _validate_pipe_arguments(
             parser.error("--pipe-probe requires at least one argument token")
     if parsed_args.targets_from is not None and parsed_args.targets_from != "-":
         parser.error("--targets-from currently supports only '-' (stdin pipe)")
-    if not parsed_args.targets and parsed_args.targets_from is None:
-        parser.error("Provide at least one target or --targets-from -")
+    has_source = bool(parsed_args.targets) or parsed_args.targets_from is not None or parsed_args.from_stdin or parsed_args.catalog is not None
+    if not has_source:
+        parser.error("Provide at least one target, --from-stdin, --targets-from -, or --catalog")
 
 
 def validate_cli_arguments(
@@ -208,17 +241,22 @@ def validate_cli_arguments(
 def _resolve_audit_targets(
     parser: argparse.ArgumentParser,
     parsed_args: argparse.Namespace,
-) -> list[str]:
+) -> tuple[list[str], tuple[tuple[str, tuple[str, ...]], ...]]:
     targets = list(parsed_args.targets)
-    if parsed_args.targets_from == "-":
+    if parsed_args.from_stdin or parsed_args.targets_from == "-":
         try:
             targets.extend(read_pipe_targets(sys.stdin))
         except ValueError as pipe_error:
             parser.error(str(pipe_error))
+    if parsed_args.catalog is not None:
+        try:
+            return resolve_catalog_audit_plan(parsed_args.catalog, targets)
+        except ValueError as catalog_error:
+            parser.error(str(catalog_error))
     deduplicated = list(dict.fromkeys(targets))
     if not deduplicated:
         parser.error("No audit targets resolved from arguments or stdin pipe")
-    return deduplicated
+    return deduplicated, ()
 
 
 def _execute_cli(argv: Sequence[str] | None, cancel_event: threading.Event) -> int:
@@ -234,7 +272,7 @@ def _execute_cli(argv: Sequence[str] | None, cancel_event: threading.Event) -> i
     parser = build_parser(color_enabled=parser_color)
     parsed_args = parser.parse_args(argv)
     validate_cli_arguments(parser, parsed_args)
-    resolved_targets = _resolve_audit_targets(parser, parsed_args)
+    resolved_targets, catalog_pipe_probes = _resolve_audit_targets(parser, parsed_args)
 
     auditor = ContractAuditor(
         PathExecutableResolver(),
@@ -248,6 +286,8 @@ def _execute_cli(argv: Sequence[str] | None, cancel_event: threading.Event) -> i
         max_output_bytes=parsed_args.max_output_bytes,
         use_pty_for_no_color=not parsed_args.no_pty,
         pipe_probe_args=pipe_probe_args,
+        check_help_contract=parsed_args.help_contract,
+        target_pipe_probes=catalog_pipe_probes,
     )
     audit_report = auditor.audit_many(
         resolved_targets,

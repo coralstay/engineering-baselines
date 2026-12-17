@@ -45,7 +45,10 @@ updated_date: '2026-12-12'
   [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) ·
   [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)
 - [docs/cli-standards/01-canonical-cli-standards.md](docs/cli-standards/01-canonical-cli-standards.md) — CLI 표준·가이드라인 10선 비교 및 `MUST`/`SHOULD` 계약
-- [docs/cli-standards/02-agent-ergonomic-cli-spec.md](docs/cli-standards/02-agent-ergonomic-cli-spec.md) — AI 코딩 에이전트 친화 CLI 규격 (`AE-01` ~ `AE-08`)
+- [docs/cli-standards/02-agent-ergonomic-cli-spec.md](docs/cli-standards/02-agent-ergonomic-cli-spec.md) — AI 코딩 에이전트 친화 CLI 규격 (`AE-01` ~ `AE-09`)
+- [docs/cli-standards/03-unified-help-and-io-spec.md](docs/cli-standards/03-unified-help-and-io-spec.md) — 통합 6절 도움말 · 공통 동사/옵션 · `JSON Schema 2020-12` 입출력 및 파이프 타입 규격
+- [catalog/bin-cli-catalog.json](catalog/bin-cli-catalog.json) — `~/githubs/bin` 53종 명령 선언적 단일 정본 카탈로그
+- [`schemas/`](schemas/) — `cli-envelope.v1`, `cli-ndjson-record.v1`, `cli-error.v1`, `cli-catalog.v1` JSON Schema 2020-12 4종
 - [templates/cli-contract-checklist-template.md](templates/cli-contract-checklist-template.md) — 신규 CLI 배포 전 계약 점검 체크리스트
 
 ---
@@ -74,8 +77,24 @@ cli-audit ./cli-audit.py ./mut-audit.py ./arch-fitness.py --strict --json --jobs
 | **`CLI-03`** | `MUST` | `NO_COLOR=1` 환경에서 PTY `--help` 및 미지원 플래그 `stdout`·`stderr` 모두 ECMA-48/C1 이스케이프 `0`건 |
 | **`CLI-04`** | `MUST` | 알 수 없는 플래그(`--__cli_audit_invalid_flag__`) 전달 시 정상 비-0 종료 코드(126/127/128+N 제외) 및 미처리 크래시 미노출 |
 | **`CLI-05`** | `MUST` | 대상 명령이 `PATH` 또는 파일 경로로 해석되며 실행 권한(`X_OK`) 보유 |
+| **`CLI-06`** | `MUST` | `--pipe-probe`/`--catalog` 실행 시 `stdout`이 유효한 `RFC 8259 JSON`/`NDJSON` 봉투이며 제어문자 오염 `0`건 |
+| **`CLI-07`** | `MUST` | 파이프 출력이 `schemas/cli-envelope.v1.schema.json` 또는 `cli-ndjson-record.v1.schema.json` 6필드 스키마에 합치 |
+| **`CLI-08`** | `SHOULD` | `--help-contract` 지정 시 표준 6절 도움말(`Usage`·`Examples`·`Options`·`Exit Codes`) 및 장식 배너 `0`건 검증 |
 
-### 3.2 `mut-audit.py` · `arch-fitness.py` (`quality_gates/` 4모듈, 저장소 로컬 실행)
+### 3.2 `cli-catalog` (`~/githubs/bin/cli-catalog`, `cli_catalog/` 4모듈)
+
+`catalog/bin-cli-catalog.json` 단일 정본과 `schemas/*.schema.json`을 읽기 전용으로 조회·검증하는 얇은 카탈로그 명령입니다.
+
+```bash
+cli-catalog list --kind self
+cli-catalog show req-lint
+cli-catalog pipes work-order
+cli-catalog schema envelope
+cli-catalog verify --strict
+cli-catalog list --kind self --json | cli-audit --from-stdin --strict
+```
+
+### 3.3 `mut-audit.py` · `arch-fitness.py` (`quality_gates/` 4모듈, 저장소 로컬 실행)
 
 ```bash
 # AST Mutation Testing (원본 디스크 0바이트 무수정, TCE + sys.settrace 커버리지 가지치기)

@@ -122,6 +122,7 @@ class JsonReportRenderer:
         return {
             "schema_version": report.schema_version,
             "tool": report.tool,
+            "command": "audit",
             "version": report.version,
             "strict": report.strict,
             "verdict": sanitize_surrogates(report.verdict),

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/cli-error.v1.schema.json",
+  "title": "Coralstay Unified CLI Actionable Error Envelope (v1)",
+  "description": "Structured AE-04 actionable error object emitted when a JSON-mode CLI fails.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool",
+    "command",
+    "verdict",
+    "error"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verdict": {
+      "type": "string",
+      "const": "FAIL"
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "fix"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable machine-readable error code (e.g. USAGE_ERROR, NOT_FOUND, SCHEMA_INVALID)."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Concise factual explanation of what failed and why."
+        },
+        "target": {
+          "type": ["string", "null"],
+          "description": "Optional failing file path, command name, or identifier."
+        },
+        "fix": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Copy-pasteable command or concrete remediation step."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/cli-envelope.v1.schema.json",
+  "title": "Coralstay Unified CLI JSON Envelope (v1)",
+  "description": "Canonical AE-01 / AE-09 top-level RFC 8259 JSON envelope emitted on stdout under --format json or --json.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool",
+    "command",
+    "verdict",
+    "summary",
+    "items"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Envelope schema major version."
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical ~/githubs/bin command name."
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Executed subcommand or operation identifier."
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["PASS", "WARN", "FAIL"],
+      "description": "Deterministic machine verdict."
+    },
+    "summary": {
+      "type": "object",
+      "description": "Aggregate counters and execution metadata."
+    },
+    "items": {
+      "type": "array",
+      "description": "Deterministically ordered list of domain result objects.",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "additionalProperties": true
+}

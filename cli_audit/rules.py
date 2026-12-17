@@ -57,6 +57,10 @@ from cli_audit.sanitize import (
     find_terminal_escapes,
     has_unhandled_crash_signature,
 )
+from cli_audit.schema_rules import (
+    evaluate_help_contract_outcome,
+    evaluate_pipe_schema_outcome,
+)
 from cli_runtime import CompositeCancellationToken, await_future_interruptibly
 
 _FIX_HELP = (
@@ -621,6 +625,12 @@ class ContractAuditor:
             self._run_probe(invalid_flag_request, cancel_event),
         )
 
+    def _resolve_target_pipe_probe_args(self, target: str, config: AuditConfig) -> tuple[str, ...]:
+        for mapped_target, mapped_args in config.target_pipe_probes:
+            if mapped_target == target:
+                return mapped_args
+        return config.pipe_probe_args
+
     def audit_target(
         self,
         target: str,
@@ -628,7 +638,7 @@ class ContractAuditor:
         base_env: Mapping[str, str] | None = None,
         cancel_event: CancellationToken | None = None,
     ) -> TargetReport:
-        """Audit a single executable target against CLI-01 through CLI-05."""
+        """Audit a single executable target against CLI-01 through CLI-08."""
         resolution = self._resolver.resolve(target, env=base_env)
         if not resolution.is_executable or resolution.invocation_path is None:
             detail = resolution.error or f"Unresolvable target: {target}"
@@ -659,16 +669,21 @@ class ContractAuditor:
                 f"Resolved executable: {resolution.canonical_path}",
             ),
         ]
-        if config.pipe_probe_args:
+        effective_pipe_args = self._resolve_target_pipe_probe_args(target, config)
+        if effective_pipe_args:
             pipe_request = self._build_request(
                 resolution.invocation_path,
-                config.pipe_probe_args,
+                effective_pipe_args,
                 config,
                 disable_color=True,
                 use_pty=False,
                 base_env=base_env,
             )
-            checks_list.append(evaluate_pipe_json_outcome(self._run_probe(pipe_request, cancel_event)))
+            pipe_outcome = self._run_probe(pipe_request, cancel_event)
+            checks_list.append(evaluate_pipe_json_outcome(pipe_outcome))
+            checks_list.append(evaluate_pipe_schema_outcome(pipe_outcome))
+        if config.check_help_contract:
+            checks_list.append(evaluate_help_contract_outcome(help_outcome))
         checks = tuple(checks_list)
         return TargetReport(
             target=target,

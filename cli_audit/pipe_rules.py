@@ -21,10 +21,14 @@
 from __future__ import annotations
 
 import json
+import shlex
+from collections.abc import Sequence
+from pathlib import Path
 from typing import TextIO
 
 from cli_audit.models import CheckResult, CheckStatus, ProbeOutcome, RuleLevel
 from cli_audit.sanitize import find_terminal_escapes, has_unhandled_crash_signature
+from cli_catalog.models import DEFAULT_CATALOG_PATH, DEFAULT_WORKSPACE_BIN_DIR, load_catalog
 
 MAX_PIPE_STDIN_BYTES = 2 * 1024 * 1024
 
@@ -225,3 +229,32 @@ def read_pipe_targets(stdin_stream: TextIO, *, max_bytes: int = MAX_PIPE_STDIN_B
             raise ValueError(f"--targets-from stdin exceeds {max_bytes} bytes limit")
         chunks.append(chunk)
     return parse_pipe_targets_text("".join(chunks))
+
+
+def default_catalog_path_str() -> str:
+    """Return string path of default bin-cli-catalog.json."""
+    return str(DEFAULT_CATALOG_PATH)
+
+
+def resolve_catalog_audit_plan(
+    catalog_arg: str,
+    requested_names: Sequence[str],
+) -> tuple[list[str], tuple[tuple[str, tuple[str, ...]], ...]]:
+    """Load bin-cli-catalog.json and expand per-command targets and {repo} pipe probes."""
+    catalog_path = Path(catalog_arg).expanduser()
+    catalog = load_catalog(catalog_path)
+    workspace_root = DEFAULT_WORKSPACE_BIN_DIR.parent
+    filter_set = set(requested_names)
+    targets: list[str] = []
+    probe_pairs: list[tuple[str, tuple[str, ...]]] = []
+    for entry in catalog.commands:
+        if filter_set and entry.command_name not in filter_set:
+            continue
+        bin_candidate = DEFAULT_WORKSPACE_BIN_DIR / entry.command_name
+        resolved_target = str(bin_candidate) if bin_candidate.exists() else entry.command_name
+        expanded_probe = entry.pipe_probe.replace("{repo}", str((workspace_root / entry.repo).resolve()))
+        targets.append(resolved_target)
+        probe_pairs.append((resolved_target, tuple(shlex.split(expanded_probe))))
+    if not targets:
+        raise ValueError("No catalog commands matched the requested targets")
+    return targets, tuple(probe_pairs)

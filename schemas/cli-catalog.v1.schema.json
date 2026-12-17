@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/cli-catalog.v1.schema.json",
+  "title": "Coralstay ~/githubs/bin Declarative CLI Catalog (v1)",
+  "description": "Single Source of Truth manifest declaring all ~/githubs/bin self-made and @oss commands, pipe types, probes, and recipes.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "catalog_version",
+    "standard_refs",
+    "common_verbs",
+    "common_options",
+    "exit_codes",
+    "pipe_types",
+    "commands",
+    "oss_commands",
+    "pipe_recipes"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "catalog_version": { "type": "string", "minLength": 1 },
+    "standard_refs": { "type": "object" },
+    "common_verbs": { "type": "object" },
+    "common_options": { "type": "object" },
+    "exit_codes": { "type": "object" },
+    "pipe_types": { "type": "object" },
+    "commands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "cmd",
+          "kind",
+          "repo",
+          "entrypoint",
+          "language",
+          "domain",
+          "summary",
+          "usage",
+          "subcommands",
+          "formats",
+          "stdin_flag",
+          "stdin_types",
+          "stdout_types",
+          "pipe_probe",
+          "examples"
+        ],
+        "properties": {
+          "cmd": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "const": "self" },
+          "repo": { "type": "string", "minLength": 1 },
+          "entrypoint": { "type": "string", "minLength": 1 },
+          "language": { "type": "string", "enum": ["python", "java", "posix-sh"] },
+          "domain": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string", "minLength": 1 },
+          "usage": { "type": "string", "minLength": 1 },
+          "subcommands": { "type": "array", "items": { "type": "string" } },
+          "formats": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "enum": ["text", "json", "ndjson"] }
+          },
+          "stdin_flag": { "type": ["string", "null"] },
+          "stdin_types": { "type": "array", "items": { "type": "string" } },
+          "stdout_types": { "type": "array", "items": { "type": "string" } },
+          "pipe_probe": { "type": "string", "minLength": 1 },
+          "examples": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "migration_notes": { "type": "string" }
+        }
+      }
+    },
+    "oss_commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["cmd", "kind", "domain", "summary"],
+        "properties": {
+          "cmd": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "const": "oss" },
+          "domain": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "pipe_recipes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "pipeline", "commands", "data_type"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "pipeline": { "type": "string", "minLength": 1 },
+          "commands": { "type": "array", "items": { "type": "string" } },
+          "data_type": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

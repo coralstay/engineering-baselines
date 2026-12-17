@@ -232,6 +232,8 @@ class AuditConfig:
     max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES
     use_pty_for_no_color: bool = True
     pipe_probe_args: tuple[str, ...] = ()
+    check_help_contract: bool = False
+    target_pipe_probes: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/cli-ndjson-record.v1.schema.json",
+  "title": "Coralstay Unified CLI NDJSON Stream Record (v1)",
+  "description": "Single newline-delimited JSON object emitted per line on stdout under --format ndjson.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool",
+    "command",
+    "verdict"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["PASS", "WARN", "FAIL"]
+    },
+    "path": {
+      "type": "string",
+      "description": "Canonical path key for path-list pipe compatibility."
+    },
+    "id": {
+      "type": "string",
+      "description": "Canonical identifier key for task-list pipe compatibility."
+    },
+    "cmd": {
+      "type": "string",
+      "description": "Canonical command key for tool-list pipe compatibility."
+    }
+  },
+  "additionalProperties": true
+}
