@@ -292,7 +292,7 @@
       "language": "python",
       "domain": "tracing",
       "summary": "커널 eBPF L2 XDP~L7 Uprobe 나노초 지연 및 프로토콜 추적 컨트롤러",
-      "usage": "krayctl {proto,status,doctor,trace,...} [--format text|json|ndjson] [--json]",
+      "usage": "krayctl {proto,status,verify,test,trace,selftest,build,sync} [--format text|json|ndjson] [--json]",
       "subcommands": ["proto", "status", "verify", "test", "trace", "selftest", "build", "sync"],
       "formats": ["text", "json", "ndjson"],
       "stdin_flag": null,
@@ -427,7 +427,7 @@
     { "cmd": "gitleaks", "kind": "oss", "origin": "oss-bundle", "domain": "security", "summary": "Git 스테이징·이력 비밀정보 유출 스캐너" },
     { "cmd": "hyperfine", "kind": "oss", "origin": "oss-bundle", "domain": "testing", "summary": "명령줄 실행 시간 통계 벤치마커" },
     { "cmd": "infracost", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "Terraform 클라우드 비용 예측기" },
-    { "cmd": "jq", "kind": "oss", "origin": "os-builtin", "domain": "pipe", "summary": "macOS 기본(/usr/bin/jq) JSON 스트림 질의·변환 파이프 프로세서" },
+    { "cmd": "jq", "kind": "oss", "origin": "oss-bundle", "domain": "pipe", "summary": "오픈소스 고정 번들(@oss) JSON 스트림 질의·변환 파이프 프로세서" },
     { "cmd": "k3d", "kind": "oss", "origin": "oss-bundle", "domain": "container", "summary": "로컬 경량 Kubernetes(k3s) 클러스터 관리기" },
     { "cmd": "k6", "kind": "oss", "origin": "oss-bundle", "domain": "testing", "summary": "부하·성능 테스트 실행기" },
     { "cmd": "kubeconform", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "Kubernetes 매니페스트 스키마 검증기" },
@@ -484,7 +484,7 @@
     },
     {
       "id": "catalog-full-schema-audit",
-      "title": "단일 정본 카탈로그 기반 CLI-01~CLI-08 일괄 스키마·도움말 검증",
+      "title": "단일 정본 카탈로그 기반 CLI-01~CLI-09 일괄 스키마·도움말·파이프 검증",
       "pipeline": "cli-audit --catalog --help-contract --strict --json | jq '.summary'",
       "commands": ["cli-audit", "jq"],
       "data_type": "audit-report"
@@ -499,7 +499,7 @@
     {
       "id": "source-header-to-req-lint",
       "title": "문서 헤더 상태 목록을 요구사항 린터로 파이프 전달",
-      "pipeline": "source-header status --format ndjson dev-tools/requirements-engineering/templates | req-lint check --from-stdin --strict --json",
+      "pipeline": "source-header status --format ndjson dev-tools/requirements-engineering/templates/srs-ears-template.md | req-lint check --from-stdin --strict --json",
       "commands": ["source-header", "req-lint"],
       "data_type": "path-list"
     },

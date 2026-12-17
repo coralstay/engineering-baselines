@@ -154,7 +154,10 @@ def _evaluate_parsed_envelope(outcome: ProbeOutcome) -> CheckResult:
 
 
 def _extract_target_from_record(record: dict[str, object]) -> str | None:
-    for candidate_key in ("cmd", "command", "target", "path", "rel_path", "relative_path", "file", "file_path"):
+    keys: tuple[str, ...] = ("cmd", "target", "path", "rel_path", "relative_path", "file", "file_path")
+    if "schema_version" not in record:
+        keys = (*keys, "command")
+    for candidate_key in keys:
         value = record.get(candidate_key)
         if isinstance(value, str) and value.strip():
             return value.strip()

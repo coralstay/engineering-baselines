@@ -240,7 +240,10 @@ def verify_catalog_integrity(
 
 
 def _extract_command_name_from_record(record: dict[str, Any]) -> str | None:
-    for candidate_key in ("cmd", "command", "target"):
+    if record.get("provider") == "prereq":
+        return None
+    keys: tuple[str, ...] = ("cmd", "target") if "schema_version" in record else ("cmd", "command", "target")
+    for candidate_key in keys:
         value = record.get(candidate_key)
         if isinstance(value, str) and value.strip():
             return value.strip()
@@ -255,7 +258,7 @@ def _extract_from_json_root(parsed: object) -> list[str] | None:
         names = [
             name
             for item in entries
-            if isinstance(item, dict)
+            if isinstance(item, dict) and item.get("provider") != "prereq"
             for name in (_extract_command_name_from_record(item),)
             if name
         ]
