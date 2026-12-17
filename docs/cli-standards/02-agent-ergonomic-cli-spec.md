@@ -95,4 +95,7 @@ updated_date: '2026-12-17'
 | `CLI-04` (미지원 플래그 시 비-0 종료 & Traceback 미노출) | [`cli-audit.py`](../../cli-audit.py) | POSIX §12.2 · `sysexits(3)` · `AE-04` |
 | `CLI-05` (PATH/경로 해석 및 실행 권한 `X_OK`) | [`cli-audit.py`](../../cli-audit.py) | 배포·심볼릭 링크 무결성 (`bin/`) |
 | `CLI-06` (`--pipe-probe` `RFC 8259 JSON`/`NDJSON` 봉투 및 `stderr` 분리) | [`cli-audit.py`](../../cli-audit.py) | `AE-01` · `AE-09` 파이프 데이터 계약 블랙박스 검증 |
+| `CLI-07` (`JSON Schema Draft 2020-12` 6필드 봉투 · 줄바꿈 구분 JSON 스키마) | [`cli-audit.py`](../../cli-audit.py) | `03-unified-help-and-io-spec.md` §3 스키마 계약 |
+| `CLI-08` (표준 6절 도움말 및 장식 배너 금지) | [`cli-audit.py`](../../cli-audit.py) | `03-unified-help-and-io-spec.md` §1 `AE-08` |
+| `CLI-09` (닫힌 파이프 `EPIPE`/`SIGPIPE` 표준 오류 무오염 및 POSIX `141`/`-13` 종료) | [`cli-audit.py`](../../cli-audit.py) | `AE-07` · `AE-09` 파이프 버퍼·스트리밍 위생 검증 |
 | `FF-08` (타 CLI 내부 패키지 임포트 · 비-파이프 소켓/공유메모리 IPC 차단) | [`arch-fitness.py`](../../arch-fitness.py) | `AE-09` 명령줄 간 파이프 전용 통신 정적 추상 구문 트리 강제 |

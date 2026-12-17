@@ -111,7 +111,7 @@ class FaultInjectionChaosTests(unittest.TestCase):
 
     def test_fi3_broken_pipe_and_closed_pipe_zero_stderr_noise(self) -> None:
         with inject_broken_pipe():
-            self.assertEqual(cli_audit_main([str(CLI_AUDIT_SCRIPT), "--json"]), 0)
+            self.assertEqual(cli_audit_main([str(CLI_AUDIT_SCRIPT), "--json"]), 141)
 
         for script in (CLI_AUDIT_SCRIPT, MUT_AUDIT_SCRIPT, ARCH_FITNESS_SCRIPT):
             for flag in ("--help", "--version"):
@@ -127,7 +127,7 @@ class FaultInjectionChaosTests(unittest.TestCase):
                 finally:
                     os.close(write_fd)
                 _, stderr_bytes = child_process.communicate(timeout=5.0)
-                self.assertEqual(child_process.returncode, 0, msg=f"{script.name} {flag}: {stderr_bytes!r}")
+                self.assertEqual(child_process.returncode, 141, msg=f"{script.name} {flag}: {stderr_bytes!r}")
                 self.assertEqual(stderr_bytes, b"", msg=f"{script.name} {flag}: {stderr_bytes!r}")
 
     def test_fi4_syscall_fs_fault_and_extreme_timeout_ec03(self) -> None:

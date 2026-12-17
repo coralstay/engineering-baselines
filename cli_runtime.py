@@ -325,16 +325,15 @@ def silence_stdout_on_broken_pipe() -> None:  # ---- 4
 
 
 def flush_on_system_exit(exit_exc: SystemExit) -> int:
-    """Flush stdout on SystemExit (e.g. --help/--version), swallowing BrokenPipeError cleanly."""
+    """Flush stdout on SystemExit (e.g. --help/--version), returning POSIX 141 on broken pipe."""
+    raw_code = exit_exc.code
+    normalized_code = 0 if raw_code is None else (raw_code if isinstance(raw_code, int) else 1)
     try:
         sys.stdout.flush()
     except BrokenPipeError:
         silence_stdout_on_broken_pipe()
-        return 0
-    raw_code = exit_exc.code
-    if raw_code is None:
-        return 0
-    return raw_code if isinstance(raw_code, int) else 1
+        return 141 if normalized_code == 0 else normalized_code
+    return normalized_code
 
 
 def _handle_sigterm(_signum: int, _frame: Any) -> None:
@@ -371,7 +370,7 @@ def run_cli_with_cancel_guards(handler: Callable[[threading.Event], int]) -> int
         return flush_on_system_exit(exit_exc)
     except BrokenPipeError:
         silence_stdout_on_broken_pipe()
-        return 0
+        return 141
     except KeyboardInterrupt:
         cancel_event.set()
         return 130

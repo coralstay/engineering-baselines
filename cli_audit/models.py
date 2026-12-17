@@ -130,6 +130,7 @@ class ProbeRequest:  # ---- 2
     use_pty: bool = False
     max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES
     base_env: Mapping[str, str] | None = None
+    close_stdout: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.probe_arguments, tuple):
@@ -233,6 +234,7 @@ class AuditConfig:
     use_pty_for_no_color: bool = True
     pipe_probe_args: tuple[str, ...] = ()
     check_help_contract: bool = False
+    check_broken_pipe: bool = False
     target_pipe_probes: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 

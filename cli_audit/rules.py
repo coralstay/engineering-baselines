@@ -58,6 +58,7 @@ from cli_audit.sanitize import (
     has_unhandled_crash_signature,
 )
 from cli_audit.schema_rules import (
+    evaluate_broken_pipe_outcome,
     evaluate_help_contract_outcome,
     evaluate_pipe_schema_outcome,
 )
@@ -631,6 +632,40 @@ class ContractAuditor:
                 return mapped_args
         return config.pipe_probe_args
 
+    def _append_optional_checks(
+        self,
+        checks_list: list[CheckResult],
+        *,
+        target: str,
+        invocation: str,
+        help_outcome: ProbeOutcome,
+        config: AuditConfig,
+        base_env: Mapping[str, str] | None,
+        cancel_event: CancellationToken | None,
+    ) -> None:
+        effective_pipe_args = self._resolve_target_pipe_probe_args(target, config)
+        if effective_pipe_args:
+            pipe_request = self._build_request(
+                invocation, effective_pipe_args, config, disable_color=True, use_pty=False, base_env=base_env
+            )
+            pipe_outcome = self._run_probe(pipe_request, cancel_event)
+            checks_list.append(evaluate_pipe_json_outcome(pipe_outcome))
+            checks_list.append(evaluate_pipe_schema_outcome(pipe_outcome))
+        if config.check_help_contract:
+            checks_list.append(evaluate_help_contract_outcome(help_outcome))
+        if config.check_broken_pipe:
+            broken_pipe_request = ProbeRequest(
+                executable=invocation,
+                probe_arguments=("--help",),
+                timeout_seconds=config.timeout_seconds,
+                disable_color=True,
+                use_pty=False,
+                max_output_bytes=config.max_output_bytes,
+                base_env=base_env,
+                close_stdout=True,
+            )
+            checks_list.append(evaluate_broken_pipe_outcome(self._run_probe(broken_pipe_request, cancel_event)))
+
     def audit_target(
         self,
         target: str,
@@ -638,19 +673,14 @@ class ContractAuditor:
         base_env: Mapping[str, str] | None = None,
         cancel_event: CancellationToken | None = None,
     ) -> TargetReport:
-        """Audit a single executable target against CLI-01 through CLI-08."""
+        """Audit a single executable target against CLI-01 through CLI-09."""
         resolution = self._resolver.resolve(target, env=base_env)
         if not resolution.is_executable or resolution.invocation_path is None:
             detail = resolution.error or f"Unresolvable target: {target}"
             return _build_unresolvable_report(target, detail)
 
         help_outcome, version_outcome, no_color_help_outcome, invalid_flag_outcome = (
-            self._execute_target_probes(
-                resolution.invocation_path,
-                config,
-                base_env,
-                cancel_event,
-            )
+            self._execute_target_probes(resolution.invocation_path, config, base_env, cancel_event)
         )
         baseline_help_nonempty = help_outcome.error is None and bool(help_outcome.stdout.strip())
         checks_list: list[CheckResult] = [
@@ -669,21 +699,15 @@ class ContractAuditor:
                 f"Resolved executable: {resolution.canonical_path}",
             ),
         ]
-        effective_pipe_args = self._resolve_target_pipe_probe_args(target, config)
-        if effective_pipe_args:
-            pipe_request = self._build_request(
-                resolution.invocation_path,
-                effective_pipe_args,
-                config,
-                disable_color=True,
-                use_pty=False,
-                base_env=base_env,
-            )
-            pipe_outcome = self._run_probe(pipe_request, cancel_event)
-            checks_list.append(evaluate_pipe_json_outcome(pipe_outcome))
-            checks_list.append(evaluate_pipe_schema_outcome(pipe_outcome))
-        if config.check_help_contract:
-            checks_list.append(evaluate_help_contract_outcome(help_outcome))
+        self._append_optional_checks(
+            checks_list,
+            target=target,
+            invocation=resolution.invocation_path,
+            help_outcome=help_outcome,
+            config=config,
+            base_env=base_env,
+            cancel_event=cancel_event,
+        )
         checks = tuple(checks_list)
         return TargetReport(
             target=target,

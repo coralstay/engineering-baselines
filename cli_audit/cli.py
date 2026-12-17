@@ -100,6 +100,11 @@ def _register_pipe_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="Evaluate CLI-08 unified 6-section --help contract (Usage/Examples/Options/Exit Codes).",
     )
+    parser.add_argument(
+        "--broken-pipe",
+        action="store_true",
+        help="Evaluate CLI-09 closed-pipe (EPIPE/SIGPIPE) stderr cleanliness and POSIX 141/-13 exit.",
+    )
 
 
 def _register_cli_arguments(parser: argparse.ArgumentParser) -> None:
@@ -172,8 +177,8 @@ def build_parser(color_enabled: bool | None = None) -> argparse.ArgumentParser:
     parser_options: dict[str, Any] = {
         "prog": "cli-audit",
         "description": (
-            "cli-audit — Audit CLI executables against POSIX/GNU/NO_COLOR/JSON Schema/help "
-            "black-box contracts (CLI-01 ~ CLI-08).\n\n"
+            "cli-audit — Audit CLI executables against POSIX/GNU/NO_COLOR/JSON Schema/help/pipe "
+            "black-box contracts (CLI-01 ~ CLI-09).\n\n"
             "Examples:\n"
             "  cli-audit req-lint --strict\n"
             "  cli-audit --catalog --strict\n"
@@ -287,6 +292,7 @@ def _execute_cli(argv: Sequence[str] | None, cancel_event: threading.Event) -> i
         use_pty_for_no_color=not parsed_args.no_pty,
         pipe_probe_args=pipe_probe_args,
         check_help_contract=parsed_args.help_contract,
+        check_broken_pipe=parsed_args.broken_pipe or bool(parsed_args.catalog),
         target_pipe_probes=catalog_pipe_probes,
     )
     audit_report = auditor.audit_many(

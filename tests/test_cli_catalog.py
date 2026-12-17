@@ -27,6 +27,7 @@ from pathlib import Path
 from cli_audit.cli import main as cli_audit_main
 from cli_audit.models import CheckStatus, ProbeOutcome
 from cli_audit.schema_rules import (
+    evaluate_broken_pipe_outcome,
     evaluate_help_contract_outcome,
     evaluate_pipe_schema_outcome,
 )
@@ -191,6 +192,24 @@ class TestCliCatalogAndAuditIntegration(unittest.TestCase):
             self.assertEqual(payload["command"], "audit")
             check_ids = [check["rule_id"] for check in payload["items"][0]["checks"]]
             self.assertEqual(check_ids, ["CLI-01", "CLI-02", "CLI-03", "CLI-04", "CLI-05", "CLI-06", "CLI-07", "CLI-08"])
+
+    def test_cli09_broken_pipe_evaluator_and_end_to_end_probe(self) -> None:
+        self.assertEqual(evaluate_broken_pipe_outcome(ProbeOutcome(141, "", "")).status, "PASS")
+        self.assertEqual(evaluate_broken_pipe_outcome(ProbeOutcome(-13, "", "")).status, "PASS")
+        self.assertEqual(evaluate_broken_pipe_outcome(ProbeOutcome(0, "", "")).status, "FAIL")
+        self.assertEqual(
+            evaluate_broken_pipe_outcome(ProbeOutcome(120, "", "BrokenPipeError: [Errno 32]")).status,
+            "FAIL",
+        )
+        repo_root = Path(__file__).resolve().parent.parent
+        catalog_script = str(repo_root / "cli-catalog.py")
+        out_buffer, err_buffer = io.StringIO(), io.StringIO()
+        with redirect_stdout(out_buffer), redirect_stderr(err_buffer):
+            exit_code = cli_audit_main([catalog_script, "--broken-pipe", "--strict", "--json"])
+        self.assertEqual(exit_code, 0, out_buffer.getvalue() + err_buffer.getvalue())
+        checks = json.loads(out_buffer.getvalue())["items"][0]["checks"]
+        cli09 = next(check for check in checks if check["rule_id"] == "CLI-09")
+        self.assertEqual(cli09["status"], "PASS")
 
 
 if __name__ == "__main__":

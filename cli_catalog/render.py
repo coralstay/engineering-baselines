@@ -21,7 +21,8 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+import sys
+from typing import Any, TextIO
 
 from cli_catalog.models import (
     SCHEMA_VERSION,
@@ -65,6 +66,40 @@ def render_pipe_envelope(
         "items": items,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+def emit_pipe_envelope(
+    *,
+    command: str,
+    verdict: str,
+    summary: dict[str, Any],
+    items: list[dict[str, Any]],
+    output_format: str,
+    stream: TextIO | None = None,
+) -> None:
+    """Stream NDJSON records line-by-line with flush=True or emit RFC 8259 JSON envelope."""
+    target_stream = sys.stdout if stream is None else stream
+    if output_format == "ndjson":
+        for item in items:
+            record = {
+                "schema_version": SCHEMA_VERSION,
+                "tool": "cli-catalog",
+                "command": command,
+                "verdict": verdict,
+                **item,
+            }
+            print(json.dumps(record, ensure_ascii=False), file=target_stream, flush=True)
+        return
+    print(
+        render_pipe_envelope(
+            command=command,
+            verdict=verdict,
+            summary=summary,
+            items=items,
+            output_format="json",
+        ),
+        file=target_stream,
+    )
 
 
 def render_error_envelope(

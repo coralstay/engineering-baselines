@@ -46,6 +46,7 @@ from cli_catalog.queries import (
     verify_catalog_integrity,
 )
 from cli_catalog.render import (
+    emit_pipe_envelope,
     render_error_envelope,
     render_list_text,
     render_pipe_envelope,
@@ -177,7 +178,7 @@ def _handle_list(catalog: CatalogSpec, parsed_args: argparse.Namespace, output_f
     )
     if output_format in ("json", "ndjson"):
         summary = {"count": len(items), "kind": parsed_args.kind, "catalog_version": catalog.catalog_version}
-        print(render_pipe_envelope(command="list", verdict="PASS", summary=summary, items=items, output_format=output_format))
+        emit_pipe_envelope(command="list", verdict="PASS", summary=summary, items=items, output_format=output_format)
         return 0
     print(render_list_text(items, parsed_args.kind))
     return 0
@@ -208,7 +209,7 @@ def _handle_show(catalog: CatalogSpec, parsed_args: argparse.Namespace, output_f
     if output_format in ("json", "ndjson"):
         items = [entry.to_dict() for entry in found]
         summary = {"count": len(items), "catalog_version": catalog.catalog_version}
-        print(render_pipe_envelope(command="show", verdict="PASS", summary=summary, items=items, output_format=output_format))
+        emit_pipe_envelope(command="show", verdict="PASS", summary=summary, items=items, output_format=output_format)
         return 0
     print(render_show_text(found, catalog))
     return 0
@@ -233,7 +234,7 @@ def _handle_pipes(catalog: CatalogSpec, parsed_args: argparse.Namespace, output_
             "upstream": pipe_data["upstream"],
             "downstream": pipe_data["downstream"],
         }
-        print(render_pipe_envelope(command="pipes", verdict="PASS", summary=summary, items=items, output_format=output_format))
+        emit_pipe_envelope(command="pipes", verdict="PASS", summary=summary, items=items, output_format=output_format)
         return 0
     print(render_pipes_text(pipe_data))
     return 0
@@ -243,7 +244,7 @@ def _handle_schema(parsed_args: argparse.Namespace, output_format: str) -> int:
     if parsed_args.name is None:
         items = [{"id": name, "path": str(DEFAULT_SCHEMAS_DIR / filename)} for name, filename in sorted(SCHEMA_FILE_MAP.items())]
         if output_format in ("json", "ndjson"):
-            print(render_pipe_envelope(command="schema", verdict="PASS", summary={"count": len(items)}, items=items, output_format=output_format))
+            emit_pipe_envelope(command="schema", verdict="PASS", summary={"count": len(items)}, items=items, output_format=output_format)
             return 0
         for item in items:
             print(f"{item['id']:<10} {item['path']}")
@@ -266,7 +267,7 @@ def _handle_verify(catalog_path: Path, parsed_args: argparse.Namespace, output_f
         schemas_dir=DEFAULT_SCHEMAS_DIR,
     )
     if output_format in ("json", "ndjson"):
-        print(render_pipe_envelope(command="verify", verdict=verdict, summary=summary, items=findings, output_format=output_format))
+        emit_pipe_envelope(command="verify", verdict=verdict, summary=summary, items=findings, output_format=output_format)
     else:
         print(render_verify_text(verdict, summary, findings))
     if verdict == "FAIL" or (parsed_args.strict and verdict == "WARN"):

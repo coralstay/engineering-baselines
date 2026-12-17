@@ -419,8 +419,9 @@ class QualityGatesSharedUnitTests(unittest.TestCase):
         self.assertTrue(captured_tokens[0].is_set())
 
         with inject_broken_pipe():
-            self.assertEqual(run_cli_with_signal_guards(lambda: (_ for _ in ()).throw(SystemExit(0))), 0)
-            self.assertEqual(run_cli_with_signal_guards(lambda: 0), 0)
+            self.assertEqual(run_cli_with_signal_guards(lambda: (_ for _ in ()).throw(SystemExit(0))), 141)
+            self.assertEqual(run_cli_with_signal_guards(lambda: (_ for _ in ()).throw(SystemExit(2))), 2)
+            self.assertEqual(run_cli_with_signal_guards(lambda: 0), 141)
 
         with mock.patch.object(signal, "signal", side_effect=ValueError("not main thread")) as mock_sig:
             self.assertEqual(run_cli_with_signal_guards(lambda: 7), 7)

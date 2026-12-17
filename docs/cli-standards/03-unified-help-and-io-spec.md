@@ -125,5 +125,16 @@ Environment:
 - **읽기 전용 조회 명령**: `cli-catalog` (`list` · `show` · `pipes` · `schema` · `verify`)가 카탈로그를 사람용 표 또는 5키 JSON/NDJSON으로 조회합니다.
 - **자동 검증 게이트**:
   - `cli-catalog verify --strict`로 카탈로그 스키마와 `~/githubs/bin` 심볼릭 링크 정합성을 검증합니다.
-  - `cli-audit --catalog --strict`로 카탈로그에 등록된 모든 자체 도구에 대해 `CLI-01 ~ CLI-07`(및 `--help-contract` 지정 시 `CLI-08`)을 자동 실행합니다.
+  - `cli-audit --catalog --help-contract --strict`로 카탈로그에 등록된 모든 자체 도구에 대해 `CLI-01 ~ CLI-09`를 자동 실행합니다.
   - `cli-catalog list --kind self --json | cli-audit --from-stdin --strict` 형태로 파이프 합성 실행도 동일하게 지원합니다.
+
+---
+
+## 6. 파이프 버퍼 · 스트리밍 · 조기 종료(`CLI-09`) 규약
+
+단일 JSON 문자열 일괄 출력은 소형 응답(`<= 1 MiB`)에 적합하지만, 대규모 순회·장기 추적·하류 조기 종료(`| head -n 5`)에서는 교착 상태·타임아웃 0바이트 유실·표준 입력 상한(`2 MiB`) 초과가 발생합니다. 모든 자체 제작 도구는 아래 4원칙을 준수해야 합니다.
+
+1. **표준 입력 유계 상한 (`MUST`)**: `--from-stdin` 소비자는 표준 입력을 `2 MiB` 상한으로 제한해 읽고, 초과 시 사용법/입력 오류(종료 코드 `2`)와 복구 지침을 `stderr`로 반환합니다.
+2. **진정한 줄바꿈 구분 JSON 스트리밍 (`MUST`)**: `--format ndjson` 출력은 전체 문자열을 `"\n".join(...)`으로 메모리에 모으지 않고 레코드 1건씩 `flush=True`로 즉시 방출합니다.
+3. **닫힌 파이프 무오염 종료 (`CLI-09`, `MUST`)**: 하류 파이프가 닫힌 상태에서 `stdout` 쓰기 시 `BrokenPipeError` 트레이스백이나 `Exception ignored` 문구를 `stderr`에 남기지 않고, POSIX 표준 종료 코드 **`141`**(또는 커널 시그널 `-13`)로 즉시 종료합니다.
+4. **대용량 아티팩트 포인터 분리 (`SHOULD`)**: 단일 출력이 `1 MiB`를 넘을 수 있는 리포트·바이너리·장기 트레이스는 `--output <경로>` 파일로 기록하고, `stdout`에는 경로·건수·체크섬 요약 JSON만 출력합니다.

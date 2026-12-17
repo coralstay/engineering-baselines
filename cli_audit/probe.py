@@ -118,7 +118,7 @@ class _SpawnedProbe:
     def __init__(
         self,
         process: subprocess.Popen[bytes],
-        stdout_fd: int,
+        stdout_fd: int | None,
         stderr_fd: int,
         master_fds: list[int],
         slave_fds: list[int],
@@ -303,10 +303,9 @@ def _drain_stream_fds(  # ---- 3
     """Read stdout/stderr concurrently keeping PTY slaves open until child exit drain."""
     stdout_accumulator = _StreamAccumulator(max_output_bytes)
     stderr_accumulator = _StreamAccumulator(max_output_bytes)
-    stream_map = {
-        spawned.stdout_fd: stdout_accumulator,
-        spawned.stderr_fd: stderr_accumulator,
-    }
+    stream_map: dict[int, _StreamAccumulator] = {spawned.stderr_fd: stderr_accumulator}
+    if spawned.stdout_fd is not None:
+        stream_map[spawned.stdout_fd] = stdout_accumulator
     selector = selectors.DefaultSelector()
     try:
         for stream_fd, accumulator in stream_map.items():
@@ -414,12 +413,37 @@ def _allocate_pty_targets(use_pty: bool) -> _PtyAllocation:
         return _PtyAllocation(False, subprocess.PIPE, subprocess.PIPE, [], [])
 
 
+def _spawn_closed_stdout_process(
+    command: list[str],
+    probe_env: dict[str, str],
+    use_process_group: bool,
+) -> _SpawnedProbe:
+    read_fd, write_fd = os.pipe()
+    os.close(read_fd)
+    try:
+        process = subprocess.Popen(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=write_fd,
+            stderr=subprocess.PIPE,
+            env=probe_env,
+            start_new_session=use_process_group,
+        )
+    finally:
+        os.close(write_fd)
+    if process.stderr is None:
+        raise OSError("Subprocess stderr pipe was not initialized")
+    return _SpawnedProbe(process, None, process.stderr.fileno(), [], [])
+
+
 def _spawn_probe_process(
     request: ProbeRequest,
     use_process_group: bool,
 ) -> _SpawnedProbe:
     command = [request.executable, *request.probe_arguments]
     probe_env = build_probe_env(disable_color=request.disable_color, base_env=request.base_env)
+    if request.close_stdout and os.name == "posix":
+        return _spawn_closed_stdout_process(command, probe_env, use_process_group)
     want_pty = request.use_pty and os.name == "posix" and pty is not None
     allocation = _allocate_pty_targets(want_pty)
     try:
