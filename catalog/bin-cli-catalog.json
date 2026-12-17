@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": "1.0.0",
+  "catalog_version": "1.1.0",
   "standard_refs": {
     "canonical_standards": "docs/cli-standards/01-canonical-cli-standards.md",
     "agent_ergonomic_spec": "docs/cli-standards/02-agent-ergonomic-cli-spec.md",
@@ -16,10 +16,12 @@
     "status": "설치·링크·런타임·동기화 상태를 읽기 전용으로 점검",
     "list": "관리 대상 목록을 결정론적 정렬로 출력",
     "show": "단일 대상의 상세 명세 또는 상태를 조회",
+    "search": "문서·기록·자산에서 키워드를 검색",
     "check": "문서·규격·정합성 위반 여부를 읽기 전용으로 검사",
     "lint": "소스·헤더·명세 규칙 위반 여부를 검사",
     "verify": "카탈로그·매니페스트·심볼릭 링크 정합성을 교차 검증",
     "plan": "실행 계획·위상 정렬·미리보기를 산출",
+    "new": "규격에 맞는 신규 기록·파일 스캐폴딩(--dry-run 지원)",
     "apply": "승인된 변경 사항을 디스크 또는 외부 대상에 적용",
     "install": "훅·도구·에이전트 구성을 설치",
     "remove": "설치된 심볼릭 링크·도구·구성을 제거"
@@ -69,7 +71,7 @@
         "agent-orchestrator plan --json AO-1",
         "work-order --dry-run --json coralstay-software-factory/components/claude-code-agile-hooks | agent-orchestrator plan --from-stdin --json | jq ."
       ],
-      "migration_notes": "단일 줄 usage 형식을 표준 6절 도움말로 확장 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
     {
       "cmd": "agile-hooks-install",
@@ -90,7 +92,7 @@
         "agile-hooks-install --doctor --json",
         "agile-hooks-install --doctor --format ndjson | jq ."
       ],
-      "migration_notes": "기존 --doctor 플래그 모드를 유지하면서 status 하위 명령어 및 6절 도움말 도입 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
     {
       "cmd": "build-diagrams",
@@ -100,18 +102,18 @@
       "language": "python",
       "domain": "docs",
       "summary": "설계서용 라이트·다크 테마 적응형 Graphviz/Mermaid SVG 다이어그램 빌더",
-      "usage": "build-diagrams [--dir DIR] [--files-from -] [--dry-run] [--format text|json|ndjson] [--json] [sources...]",
+      "usage": "build-diagrams [--dir DIR] [--from-stdin] [--dry-run] [--format text|json|ndjson] [--json] [sources...]",
       "subcommands": [],
       "formats": ["text", "json", "ndjson"],
-      "stdin_flag": "--files-from -",
+      "stdin_flag": "--from-stdin",
       "stdin_types": ["path-list"],
       "stdout_types": ["path-list"],
       "pipe_probe": "--dry-run --json",
       "examples": [
         "build-diagrams --dry-run --json",
-        "build-diagrams --dry-run --format ndjson | jq -r '.path'"
+        "build-diagrams --dry-run --format ndjson | build-diagrams --from-stdin --dry-run --json"
       ],
-      "migration_notes": "--files-from - 별칭을 유지하고 --from-stdin 표준 옵션과 6절 도움말 추가 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료(--files-from - 하위 호환 유지)"
     },
     {
       "cmd": "central-docs",
@@ -132,7 +134,7 @@
         "central-docs --launchd-status --json",
         "central-docs -f decision --format ndjson | jq -r '.path'"
       ],
-      "migration_notes": "-V 단축 옵션 및 6절 도움말 정렬 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
     {
       "cmd": "ck",
@@ -153,7 +155,7 @@
         "ck query --json",
         "ck query --format ndjson | jq -r '.path'"
       ],
-      "migration_notes": "상위 도움말의 21개 하위 명령어 나열을 핵심/고급 구역 6절 도움말로 정리 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
     {
       "cmd": "cli-audit",
@@ -171,10 +173,10 @@
       "stdout_types": ["audit-report"],
       "pipe_probe": "cli-audit --json",
       "examples": [
-        "cli-audit --catalog --strict",
+        "cli-audit --catalog --help-contract --strict",
         "cli-catalog list --kind self --json | cli-audit --from-stdin --strict --json"
       ],
-      "migration_notes": "표준 6절 도움말 · CLI-07(JSON Schema 2020-12) · CLI-08(도움말 규격) 반영 완료"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
     {
       "cmd": "cli-catalog",
@@ -183,7 +185,7 @@
       "entrypoint": "cli-catalog.py",
       "language": "python",
       "domain": "governance",
-      "summary": "~/githubs/bin 명령줄 도구 단일 정본 카탈로그·파이프 조합·JSON 스키마 조회기",
+      "summary": "~/githubs/bin 명령줄 도구 단일 정본 카탈로그·빌트인/자체 구분·파이프 조합·JSON 스키마 조회기",
       "usage": "cli-catalog {list,show,pipes,schema,verify} [options] [arguments...]",
       "subcommands": ["list", "show", "pipes", "schema", "verify"],
       "formats": ["text", "json", "ndjson"],
@@ -193,9 +195,10 @@
       "pipe_probe": "list --kind self --json",
       "examples": [
         "cli-catalog list --kind self",
+        "cli-catalog list --kind builtin",
         "cli-catalog list --kind self --json | cli-audit --from-stdin --strict"
       ],
-      "migration_notes": "표준 6절 도움말 및 JSON Schema 2020-12 기준 레퍼런스 구현"
+      "migration_notes": "CLI-01~CLI-08 기준 레퍼런스 구현"
     },
     {
       "cmd": "dev-toolchain",
@@ -205,8 +208,8 @@
       "language": "posix-sh",
       "domain": "toolchain",
       "summary": "언어 런타임(asdf)·@oss 번들·워크스페이스 심볼릭 링크·담당·다중 런타임 매니저",
-      "usage": "dev-toolchain {status,current,sync,workspace,runtime,...} [--format text|json] [--json]",
-      "subcommands": ["status", "current", "project", "sync", "workspace", "runtime", "doctor"],
+      "usage": "dev-toolchain {status,current,project,sync,workspace,runtime} [--format text|json] [--json]",
+      "subcommands": ["status", "current", "project", "sync", "workspace", "runtime"],
       "formats": ["text", "json"],
       "stdin_flag": null,
       "stdin_types": ["none"],
@@ -216,7 +219,7 @@
         "dev-toolchain runtime matrix --json",
         "dev-toolchain workspace tools status --json | cli-audit --from-stdin --strict"
       ],
-      "migration_notes": "장식 이모지 배너를 제거하고 6절 도움말로 통합 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
     {
       "cmd": "dev-toolchain-uninstall",
@@ -237,7 +240,28 @@
         "dev-toolchain-uninstall --dry-run --yes --json",
         "dev-toolchain-uninstall --dry-run --yes --json | jq '.summary'"
       ],
-      "migration_notes": "-V 단축 옵션 및 6절 도움말 정렬 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
+    },
+    {
+      "cmd": "eng-standards",
+      "kind": "self",
+      "repo": "dev-tools/engineering-standards",
+      "entrypoint": "eng-standards.py",
+      "language": "python",
+      "domain": "governance",
+      "summary": "SWEBOK·PMBOK·ISO 29119·ISTQB·IEEE 1012·OWASP ASVS 표준 문서·템플릿 조회·검색·검증기",
+      "usage": "eng-standards {list,show,search,verify} [--format text|json|ndjson] [--json] [arguments...]",
+      "subcommands": ["list", "show", "search", "verify"],
+      "formats": ["text", "json", "ndjson"],
+      "stdin_flag": null,
+      "stdin_types": ["none"],
+      "stdout_types": ["path-list", "audit-report"],
+      "pipe_probe": "list --json",
+      "examples": [
+        "eng-standards list --json",
+        "eng-standards search \"ISO 29119\" --format ndjson | jq -r '.path'"
+      ],
+      "migration_notes": "CLI-01~CLI-08 표준 신규 구현"
     },
     {
       "cmd": "git-commit-tool",
@@ -256,9 +280,9 @@
       "pipe_probe": "status --json {repo}",
       "examples": [
         "git-commit-tool status --json .",
-        "git-commit-tool install --dry-run --json ."
+        "git-commit-tool install --dry-run --json . | jq '.summary'"
       ],
-      "migration_notes": "표준 6절 도움말 정렬 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
     {
       "cmd": "krayctl",
@@ -269,7 +293,7 @@
       "domain": "tracing",
       "summary": "커널 eBPF L2 XDP~L7 Uprobe 나노초 지연 및 프로토콜 추적 컨트롤러",
       "usage": "krayctl {proto,status,doctor,trace,...} [--format text|json|ndjson] [--json]",
-      "subcommands": ["proto", "status", "doctor", "build", "selftest", "trace"],
+      "subcommands": ["proto", "status", "verify", "test", "trace", "selftest", "build", "sync"],
       "formats": ["text", "json", "ndjson"],
       "stdin_flag": null,
       "stdin_types": ["none"],
@@ -279,7 +303,7 @@
         "krayctl proto list --json",
         "krayctl proto list --format ndjson | jq ."
       ],
-      "migration_notes": "등호 배너 제거 및 표준 6절 도움말 정렬 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
     {
       "cmd": "req-lint",
@@ -289,18 +313,18 @@
       "language": "python",
       "domain": "governance",
       "summary": "ISO/IEC/IEEE 29148 · RFC 2119 · EARS 요구사항 명세 및 추적성 매트릭스 린터",
-      "usage": "req-lint {check,stats} [--files-from -] [--strict] [--format text|json] [--json] [paths...]",
+      "usage": "req-lint {check,stats} [--from-stdin] [--strict] [--format text|json] [--json] [paths...]",
       "subcommands": ["check", "stats"],
       "formats": ["text", "json"],
-      "stdin_flag": "--files-from -",
+      "stdin_flag": "--from-stdin",
       "stdin_types": ["path-list", "markdown-doc"],
       "stdout_types": ["audit-report"],
       "pipe_probe": "stats --json {repo}/templates/srs-ears-template.md",
       "examples": [
         "req-lint stats --json dev-tools/requirements-engineering/templates/srs-ears-template.md",
-        "source-header status --format ndjson | req-lint check --files-from - --strict --json"
+        "source-header status --format ndjson . | req-lint check --from-stdin --strict --json"
       ],
-      "migration_notes": "-V 단축 옵션 · --from-stdin 별칭 · 6절 도움말 정렬 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료(--files-from - 하위 호환 유지)"
     },
     {
       "cmd": "source-header",
@@ -310,18 +334,60 @@
       "language": "python",
       "domain": "governance",
       "summary": "23종 확장자 YAML 머리말 및 [왜·동작·확인·한계] 4절 주석 린터",
-      "usage": "source-header {lint,init,fix,status,new,hook} [--strict] [--format text|json|ndjson] [--json] [paths...]",
+      "usage": "source-header {lint,init,fix,status,new,hook} [--from-stdin] [--strict] [--format text|json|ndjson] [--json] [paths...]",
       "subcommands": ["lint", "init", "fix", "status", "new", "hook"],
       "formats": ["text", "json", "ndjson"],
-      "stdin_flag": null,
-      "stdin_types": ["none"],
+      "stdin_flag": "--from-stdin",
+      "stdin_types": ["path-list"],
       "stdout_types": ["path-list", "audit-report"],
       "pipe_probe": "status --json {repo}",
       "examples": [
         "source-header lint --strict --json .",
-        "source-header status --format ndjson dev-tools/requirements-engineering/templates | req-lint check --files-from - --json"
+        "eng-standards list --format ndjson | source-header lint --from-stdin --json"
       ],
-      "migration_notes": "표준 6절 도움말 정렬 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료(--files-from - 하위 호환 유지)"
+    },
+    {
+      "cmd": "troubleshooting",
+      "kind": "self",
+      "repo": "troubleshooting",
+      "entrypoint": "troubleshooting.py",
+      "language": "python",
+      "domain": "ops",
+      "summary": "근본 원인 분석 기록(troubleshooting-N.md 및 재현 디렉터리) 조회·검색·검증·생성 도구",
+      "usage": "troubleshooting {list,show,search,verify,new} [--format text|json|ndjson] [--json] [arguments...]",
+      "subcommands": ["list", "show", "search", "verify", "new"],
+      "formats": ["text", "json", "ndjson"],
+      "stdin_flag": null,
+      "stdin_types": ["none"],
+      "stdout_types": ["path-list", "audit-report"],
+      "pipe_probe": "list --json",
+      "examples": [
+        "troubleshooting list --json",
+        "troubleshooting search \"short read\" --format ndjson | jq -r '.path'"
+      ],
+      "migration_notes": "CLI-01~CLI-08 표준 신규 구현"
+    },
+    {
+      "cmd": "upkeep",
+      "kind": "self",
+      "repo": "upkeep",
+      "entrypoint": "upkeep.py",
+      "language": "python",
+      "domain": "ops",
+      "summary": "~/githubs 운영 런북·스크립트 목록·에이전트 규칙 동기화 읽기 전용 점검 도구",
+      "usage": "upkeep {status,runbooks,scripts,rules,verify} [--format text|json|ndjson] [--json]",
+      "subcommands": ["status", "runbooks", "scripts", "rules", "verify"],
+      "formats": ["text", "json", "ndjson"],
+      "stdin_flag": null,
+      "stdin_types": ["none"],
+      "stdout_types": ["path-list", "status-report", "audit-report"],
+      "pipe_probe": "status --json",
+      "examples": [
+        "upkeep status --json",
+        "upkeep runbooks --format ndjson | jq -r '.path'"
+      ],
+      "migration_notes": "CLI-01~CLI-08 표준 신규 구현"
     },
     {
       "cmd": "work-order",
@@ -342,62 +408,84 @@
         "work-order --dry-run --json .",
         "work-order --dry-run --json coralstay-software-factory/components/claude-code-agile-hooks | agent-orchestrator plan --from-stdin --json"
       ],
-      "migration_notes": "표준 6절 도움말 정렬 예정"
+      "migration_notes": "CLI-01~CLI-08 준수 완료"
     }
   ],
   "oss_commands": [
-    { "cmd": "actionlint", "kind": "oss", "domain": "ci", "summary": "GitHub Actions 워크플로 정적 린터" },
-    { "cmd": "asdf", "kind": "oss", "domain": "toolchain", "summary": "다중 언어 런타임 버전 매니저" },
-    { "cmd": "backlog", "kind": "oss", "domain": "factory", "summary": "Markdown 기반 로컬 백로그·태스크 관리 도구" },
-    { "cmd": "bat", "kind": "oss", "domain": "editor", "summary": "구문 강조 파일 뷰어" },
-    { "cmd": "bats", "kind": "oss", "domain": "testing", "summary": "POSIX/Bash 자동 테스트 프레임워크" },
-    { "cmd": "btop", "kind": "oss", "domain": "ops", "summary": "터미널 시스템 리소스 모니터" },
-    { "cmd": "checkov", "kind": "oss", "domain": "security", "summary": "Infrastructure as Code 보안 정적 분석기" },
-    { "cmd": "conftest", "kind": "oss", "domain": "security", "summary": "Open Policy Agent 기반 구조화 설정 정책 검사기" },
-    { "cmd": "docker-compose", "kind": "oss", "domain": "container", "summary": "다중 컨테이너 구성 실행기" },
-    { "cmd": "fzf", "kind": "oss", "domain": "shell", "summary": "범용 명령줄 퍼지 필터" },
-    { "cmd": "fzf-tmux", "kind": "oss", "domain": "shell", "summary": "tmux 팝업 연동 퍼지 필터 래퍼" },
-    { "cmd": "gh", "kind": "oss", "domain": "git", "summary": "GitHub 공식 명령줄 클라이언트" },
-    { "cmd": "gitleaks", "kind": "oss", "domain": "security", "summary": "Git 스테이징·이력 비밀정보 유출 스캐너" },
-    { "cmd": "hyperfine", "kind": "oss", "domain": "testing", "summary": "명령줄 실행 시간 통계 벤치마커" },
-    { "cmd": "infracost", "kind": "oss", "domain": "iac", "summary": "Terraform 클라우드 비용 예측기" },
-    { "cmd": "jq", "kind": "oss", "domain": "pipe", "summary": "JSON 스트림 질의·변환 파이프 프로세서" },
-    { "cmd": "k3d", "kind": "oss", "domain": "container", "summary": "로컬 경량 Kubernetes(k3s) 클러스터 관리기" },
-    { "cmd": "k6", "kind": "oss", "domain": "testing", "summary": "부하·성능 테스트 실행기" },
-    { "cmd": "kubeconform", "kind": "oss", "domain": "iac", "summary": "Kubernetes 매니페스트 스키마 검증기" },
-    { "cmd": "nvim", "kind": "oss", "domain": "editor", "summary": "Neovim 터미널 편집기" },
-    { "cmd": "podman", "kind": "oss", "domain": "container", "summary": "데몬리스 OCI 컨테이너 엔진" },
-    { "cmd": "rg", "kind": "oss", "domain": "pipe", "summary": "초고속 정규식 코드 검색기(ripgrep)" },
-    { "cmd": "ruff", "kind": "oss", "domain": "lint", "summary": "Python 고속 정적 린터 및 포매터" },
-    { "cmd": "shellcheck", "kind": "oss", "domain": "lint", "summary": "POSIX 셸·Bash 정적 분석기" },
-    { "cmd": "shellspec", "kind": "oss", "domain": "testing", "summary": "POSIX 셸 BDD 테스트 프레임워크" },
-    { "cmd": "shfmt", "kind": "oss", "domain": "lint", "summary": "셸 스크립트 포매터" },
-    { "cmd": "sqlfluff", "kind": "oss", "domain": "lint", "summary": "SQL 방언 린터 및 포매터" },
-    { "cmd": "terraform", "kind": "oss", "domain": "iac", "summary": "선언적 인프라 프로비저닝 도구" },
-    { "cmd": "terraform-docs", "kind": "oss", "domain": "iac", "summary": "Terraform 모듈 문서 자동 생성기" },
-    { "cmd": "tflint", "kind": "oss", "domain": "iac", "summary": "Terraform 정적 린터" },
-    { "cmd": "tig", "kind": "oss", "domain": "git", "summary": "터미널 Git 이력 탐색기" },
-    { "cmd": "tldr", "kind": "oss", "domain": "docs", "summary": "예시 중심 명령줄 요약 사전(tlrc)" },
-    { "cmd": "tmux", "kind": "oss", "domain": "shell", "summary": "터미널 멀티플렉서" },
-    { "cmd": "tmuxinator", "kind": "oss", "domain": "shell", "summary": "tmux 세션 레이아웃 관리기" },
-    { "cmd": "tokei", "kind": "oss", "domain": "metrics", "summary": "언어별 코드 줄 수 집계기" },
-    { "cmd": "trivy", "kind": "oss", "domain": "security", "summary": "취약점·설정 오류·SBOM 스캐너" },
-    { "cmd": "vim", "kind": "oss", "domain": "editor", "summary": "Vim 터미널 편집기" },
-    { "cmd": "vulture", "kind": "oss", "domain": "lint", "summary": "Python 미사용 데드코드 탐지기" },
-    { "cmd": "yq", "kind": "oss", "domain": "pipe", "summary": "YAML·JSON·XML 스트림 프로세서" }
+    { "cmd": "actionlint", "kind": "oss", "origin": "oss-bundle", "domain": "ci", "summary": "GitHub Actions 워크플로 정적 린터" },
+    { "cmd": "asdf", "kind": "oss", "origin": "oss-bundle", "domain": "toolchain", "summary": "다중 언어 런타임 버전 매니저" },
+    { "cmd": "backlog", "kind": "oss", "origin": "oss-bundle", "domain": "factory", "summary": "Markdown 기반 로컬 백로그·태스크 관리 도구" },
+    { "cmd": "bat", "kind": "oss", "origin": "oss-bundle", "domain": "editor", "summary": "구문 강조 파일 뷰어" },
+    { "cmd": "bats", "kind": "oss", "origin": "oss-bundle", "domain": "testing", "summary": "POSIX/Bash 자동 테스트 프레임워크" },
+    { "cmd": "btop", "kind": "oss", "origin": "oss-bundle", "domain": "ops", "summary": "터미널 시스템 리소스 모니터" },
+    { "cmd": "checkov", "kind": "oss", "origin": "oss-bundle", "domain": "security", "summary": "Infrastructure as Code 보안 정적 분석기" },
+    { "cmd": "conftest", "kind": "oss", "origin": "oss-bundle", "domain": "security", "summary": "Open Policy Agent 기반 구조화 설정 정책 검사기" },
+    { "cmd": "docker-compose", "kind": "oss", "origin": "oss-bundle", "domain": "container", "summary": "다중 컨테이너 구성 실행기" },
+    { "cmd": "fzf", "kind": "oss", "origin": "oss-bundle", "domain": "shell", "summary": "범용 명령줄 퍼지 필터" },
+    { "cmd": "fzf-tmux", "kind": "oss", "origin": "oss-bundle", "domain": "shell", "summary": "tmux 팝업 연동 퍼지 필터 래퍼" },
+    { "cmd": "gh", "kind": "oss", "origin": "oss-bundle", "domain": "git", "summary": "GitHub 공식 명령줄 클라이언트" },
+    { "cmd": "gitleaks", "kind": "oss", "origin": "oss-bundle", "domain": "security", "summary": "Git 스테이징·이력 비밀정보 유출 스캐너" },
+    { "cmd": "hyperfine", "kind": "oss", "origin": "oss-bundle", "domain": "testing", "summary": "명령줄 실행 시간 통계 벤치마커" },
+    { "cmd": "infracost", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "Terraform 클라우드 비용 예측기" },
+    { "cmd": "jq", "kind": "oss", "origin": "os-builtin", "domain": "pipe", "summary": "macOS 기본(/usr/bin/jq) JSON 스트림 질의·변환 파이프 프로세서" },
+    { "cmd": "k3d", "kind": "oss", "origin": "oss-bundle", "domain": "container", "summary": "로컬 경량 Kubernetes(k3s) 클러스터 관리기" },
+    { "cmd": "k6", "kind": "oss", "origin": "oss-bundle", "domain": "testing", "summary": "부하·성능 테스트 실행기" },
+    { "cmd": "kubeconform", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "Kubernetes 매니페스트 스키마 검증기" },
+    { "cmd": "nvim", "kind": "oss", "origin": "oss-bundle", "domain": "editor", "summary": "Neovim 터미널 편집기" },
+    { "cmd": "podman", "kind": "oss", "origin": "oss-bundle", "domain": "container", "summary": "데몬리스 OCI 컨테이너 엔진" },
+    { "cmd": "rg", "kind": "oss", "origin": "oss-bundle", "domain": "pipe", "summary": "초고속 정규식 코드 검색기(ripgrep)" },
+    { "cmd": "ruff", "kind": "oss", "origin": "oss-bundle", "domain": "lint", "summary": "Python 고속 정적 린터 및 포매터" },
+    { "cmd": "shellcheck", "kind": "oss", "origin": "oss-bundle", "domain": "lint", "summary": "POSIX 셸·Bash 정적 분석기" },
+    { "cmd": "shellspec", "kind": "oss", "origin": "oss-bundle", "domain": "testing", "summary": "POSIX 셸 BDD 테스트 프레임워크" },
+    { "cmd": "shfmt", "kind": "oss", "origin": "oss-bundle", "domain": "lint", "summary": "셸 스크립트 포매터" },
+    { "cmd": "sqlfluff", "kind": "oss", "origin": "oss-bundle", "domain": "lint", "summary": "SQL 방언 린터 및 포매터" },
+    { "cmd": "terraform", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "선언적 인프라 프로비저닝 도구" },
+    { "cmd": "terraform-docs", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "Terraform 모듈 문서 자동 생성기" },
+    { "cmd": "tflint", "kind": "oss", "origin": "oss-bundle", "domain": "iac", "summary": "Terraform 정적 린터" },
+    { "cmd": "tig", "kind": "oss", "origin": "oss-bundle", "domain": "git", "summary": "터미널 Git 이력 탐색기" },
+    { "cmd": "tldr", "kind": "oss", "origin": "oss-bundle", "domain": "docs", "summary": "예시 중심 명령줄 요약 사전(tlrc)" },
+    { "cmd": "tmux", "kind": "oss", "origin": "oss-bundle", "domain": "shell", "summary": "터미널 멀티플렉서" },
+    { "cmd": "tmuxinator", "kind": "oss", "origin": "oss-bundle", "domain": "shell", "summary": "tmux 세션 레이아웃 관리기" },
+    { "cmd": "tokei", "kind": "oss", "origin": "oss-bundle", "domain": "metrics", "summary": "언어별 코드 줄 수 집계기" },
+    { "cmd": "trivy", "kind": "oss", "origin": "oss-bundle", "domain": "security", "summary": "취약점·설정 오류·SBOM 스캐너" },
+    { "cmd": "vim", "kind": "oss", "origin": "oss-bundle", "domain": "editor", "summary": "Vim 터미널 편집기" },
+    { "cmd": "vulture", "kind": "oss", "origin": "oss-bundle", "domain": "lint", "summary": "Python 미사용 데드코드 탐지기" },
+    { "cmd": "yq", "kind": "oss", "origin": "oss-bundle", "domain": "pipe", "summary": "YAML·JSON·XML 스트림 프로세서" }
+  ],
+  "builtin_commands": [
+    { "cmd": "awk", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "POSIX 열 단위 패턴 매칭 및 텍스트 변환기(/usr/bin/awk)" },
+    { "cmd": "cat", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "파일 연결 및 표준 출력 스트리밍(/bin/cat)" },
+    { "cmd": "cd", "kind": "builtin", "origin": "os-builtin", "scope": "shell-builtin", "domain": "shell", "summary": "현재 작업 디렉터리 변경 셸 내장 명령" },
+    { "cmd": "echo", "kind": "builtin", "origin": "os-builtin", "scope": "shell-builtin", "domain": "shell", "summary": "표준 출력으로 문자열 출력 셸 내장 명령" },
+    { "cmd": "export", "kind": "builtin", "origin": "os-builtin", "scope": "shell-builtin", "domain": "shell", "summary": "하위 프로세스로 전달할 환경 변수 설정 셸 내장 명령" },
+    { "cmd": "find", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "디렉터리 트리 파일·경로 탐색기(/usr/bin/find)" },
+    { "cmd": "git", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "git", "summary": "Xcode Command Line Tools 제공 분산 버전 관리 도구(/usr/bin/git)" },
+    { "cmd": "grep", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "POSIX 정규식 줄 검색 필터(/usr/bin/grep)" },
+    { "cmd": "head", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "표준 입력 앞부분 N줄 추출(/usr/bin/head)" },
+    { "cmd": "ls", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "shell", "summary": "디렉터리 항목 목록 조회(/bin/ls)" },
+    { "cmd": "printf", "kind": "builtin", "origin": "os-builtin", "scope": "shell-builtin", "domain": "shell", "summary": "POSIX 서식 지정 문자열 출력 셸 내장 명령" },
+    { "cmd": "pwd", "kind": "builtin", "origin": "os-builtin", "scope": "shell-builtin", "domain": "shell", "summary": "현재 작업 디렉터리 절대 경로 출력 셸 내장 명령" },
+    { "cmd": "python3", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "toolchain", "summary": "시스템 및 asdf 제공 Python 3 인터프리터" },
+    { "cmd": "read", "kind": "builtin", "origin": "os-builtin", "scope": "shell-builtin", "domain": "shell", "summary": "표준 입력에서 한 줄을 변수로 읽는 셸 내장 명령" },
+    { "cmd": "sed", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "POSIX 스트림 편집기(/usr/bin/sed)" },
+    { "cmd": "sort", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "표준 입력 줄 결정론적 정렬기(/usr/bin/sort)" },
+    { "cmd": "tail", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "표준 입력 끝부분 N줄 추출(/usr/bin/tail)" },
+    { "cmd": "test", "kind": "builtin", "origin": "os-builtin", "scope": "shell-builtin", "domain": "shell", "summary": "파일·문자열·정수 조건식 평가 셸 내장 명령([)" },
+    { "cmd": "uniq", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "인접 중복 줄 제거 및 빈도 집계(/usr/bin/uniq)" },
+    { "cmd": "wc", "kind": "builtin", "origin": "os-builtin", "scope": "os-core", "domain": "pipe", "summary": "줄·단어·바이트 수 집계(/usr/bin/wc)" }
   ],
   "pipe_recipes": [
     {
       "id": "catalog-to-audit",
-      "title": "자체 제작 명령줄 도구 전수 블랙박스 계약 감사",
+      "title": "자체 제작 명령줄 도구 17종 전수 블랙박스 계약 감사",
       "pipeline": "cli-catalog list --kind self --json | cli-audit --from-stdin --strict --json",
       "commands": ["cli-catalog", "cli-audit"],
       "data_type": "tool-list"
     },
     {
       "id": "catalog-full-schema-audit",
-      "title": "단일 정본 카탈로그 기반 CLI-01~CLI-07 일괄 스키마 검증",
-      "pipeline": "cli-audit --catalog --strict --json | jq '.summary'",
+      "title": "단일 정본 카탈로그 기반 CLI-01~CLI-08 일괄 스키마·도움말 검증",
+      "pipeline": "cli-audit --catalog --help-contract --strict --json | jq '.summary'",
       "commands": ["cli-audit", "jq"],
       "data_type": "audit-report"
     },
@@ -411,16 +499,30 @@
     {
       "id": "source-header-to-req-lint",
       "title": "문서 헤더 상태 목록을 요구사항 린터로 파이프 전달",
-      "pipeline": "source-header status --format ndjson dev-tools/requirements-engineering/templates | req-lint check --files-from - --strict --json",
+      "pipeline": "source-header status --format ndjson dev-tools/requirements-engineering/templates | req-lint check --from-stdin --strict --json",
       "commands": ["source-header", "req-lint"],
       "data_type": "path-list"
     },
     {
-      "id": "toolchain-to-audit",
-      "title": "워크스페이스 도구 목록을 파이프로 넘겨 계약 일괄 감사",
-      "pipeline": "dev-toolchain workspace tools status --json | cli-audit --from-stdin --strict",
-      "commands": ["dev-toolchain", "cli-audit"],
-      "data_type": "tool-list"
+      "id": "standards-to-source-header",
+      "title": "공학 표준 문서를 헤더 린터로 파이프 전달해 규격 검증",
+      "pipeline": "eng-standards list --format ndjson | source-header lint --from-stdin --json",
+      "commands": ["eng-standards", "source-header"],
+      "data_type": "path-list"
+    },
+    {
+      "id": "troubleshooting-search-pipe",
+      "title": "근본 원인 분석 기록 검색 결과를 경로 목록으로 파이프 출력",
+      "pipeline": "troubleshooting search \"short read\" --format ndjson | jq -r '.path'",
+      "commands": ["troubleshooting", "jq"],
+      "data_type": "path-list"
+    },
+    {
+      "id": "upkeep-runbooks-pipe",
+      "title": "운영 런북 목록을 표준 NDJSON 파이프로 조회",
+      "pipeline": "upkeep runbooks --format ndjson | jq -r '.path'",
+      "commands": ["upkeep", "jq"],
+      "data_type": "path-list"
     }
   ]
 }

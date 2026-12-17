@@ -23,7 +23,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from cli_catalog.models import SCHEMA_VERSION, CatalogSpec, OssCommandEntry, SelfCommandEntry
+from cli_catalog.models import (
+    SCHEMA_VERSION,
+    BuiltinCommandEntry,
+    CatalogSpec,
+    OssCommandEntry,
+    SelfCommandEntry,
+)
 
 
 def render_pipe_envelope(
@@ -86,34 +92,48 @@ def render_error_envelope(
 
 
 def render_list_text(items: list[dict[str, Any]], kind: str) -> str:
-    """Render clean plain-text command table without decorative banners."""
+    """Render clean plain-text command table separating github-repo, oss-bundle, and os-builtin."""
     if not items:
         return f"No commands matched filter (kind={kind})."
     name_width = max(len(str(item["cmd"])) for item in items)
+    origin_width = max(len(str(item.get("origin", item["kind"]))) for item in items)
     domain_width = max(len(str(item["domain"])) for item in items)
-    header = f"{'COMMAND':<{name_width}}  {'KIND':<4}  {'DOMAIN':<{domain_width}}  SUMMARY"
+    header = f"{'COMMAND':<{name_width}}  {'KIND':<7}  {'ORIGIN':<{origin_width}}  {'DOMAIN':<{domain_width}}  SUMMARY"
     lines = [header, "-" * len(header)]
     for item in items:
+        origin = str(item.get("origin", item["kind"]))
         lines.append(
-            f"{str(item['cmd']):<{name_width}}  {str(item['kind']):<4}  "
+            f"{str(item['cmd']):<{name_width}}  {str(item['kind']):<7}  {origin:<{origin_width}}  "
             f"{str(item['domain']):<{domain_width}}  {item['summary']}"
         )
     lines.append(f"\nTotal: {len(items)} command(s)")
     return "\n".join(lines)
 
 
-def render_show_text(entries: list[SelfCommandEntry | OssCommandEntry], catalog: CatalogSpec) -> str:
+def render_show_text(entries: list[SelfCommandEntry | OssCommandEntry | BuiltinCommandEntry], catalog: CatalogSpec) -> str:
     """Render detailed 6-section specification view for one or more commands."""
     blocks: list[str] = []
     for entry in entries:
         if isinstance(entry, SelfCommandEntry):
             blocks.append(_render_self_entry_text(entry, catalog))
+        elif isinstance(entry, BuiltinCommandEntry):
+            blocks.append(
+                "\n".join(
+                    [
+                        f"{entry.command_name} — {entry.summary}",
+                        f"  Kind   : builtin ({entry.scope})",
+                        "  Origin : os-builtin (not symlinked in ~/githubs/bin)",
+                        f"  Domain : {entry.domain}",
+                    ]
+                )
+            )
         else:
             blocks.append(
                 "\n".join(
                     [
                         f"{entry.command_name} — {entry.summary}",
                         "  Kind   : oss (pinned bundle)",
+                        f"  Origin : {entry.origin}",
                         f"  Domain : {entry.domain}",
                     ]
                 )

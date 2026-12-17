@@ -27,6 +27,7 @@ from typing import Any, TextIO
 
 from cli_catalog.models import (
     SCHEMA_FILE_MAP,
+    BuiltinCommandEntry,
     CatalogSpec,
     OssCommandEntry,
     SelfCommandEntry,
@@ -47,6 +48,16 @@ def _matches_self_filters(
     return not (stdout_type and stdout_type not in entry.stdout_types)
 
 
+_KIND_SORT_ORDER: dict[str, int] = {"self": 0, "oss": 1, "builtin": 2}
+
+
+def _collect_simple_entries(
+    entries: tuple[OssCommandEntry, ...] | tuple[BuiltinCommandEntry, ...],
+    domain: str | None,
+) -> list[dict[str, Any]]:
+    return [entry.to_dict() for entry in entries if not domain or entry.domain == domain]
+
+
 def list_catalog_commands(
     catalog: CatalogSpec,
     *,
@@ -58,28 +69,34 @@ def list_catalog_commands(
     """Filter and return deterministically sorted catalog command dictionaries."""
     items: list[dict[str, Any]] = []
     if kind in ("self", "all"):
-        for entry in catalog.commands:
-            if _matches_self_filters(entry, domain, stdin_type, stdout_type):
-                items.append(entry.to_dict())
-    if kind in ("oss", "all") and not stdin_type and not stdout_type:
-        for oss_entry in catalog.oss_commands:
-            if not domain or oss_entry.domain == domain:
-                items.append(oss_entry.to_dict())
-    items.sort(key=lambda record: (0 if record["kind"] == "self" else 1, str(record["cmd"])))
+        items.extend(
+            entry.to_dict()
+            for entry in catalog.commands
+            if _matches_self_filters(entry, domain, stdin_type, stdout_type)
+        )
+    has_pipe_filter = bool(stdin_type or stdout_type)
+    if not has_pipe_filter and kind in ("oss", "all"):
+        items.extend(_collect_simple_entries(catalog.oss_commands, domain))
+    if not has_pipe_filter and kind in ("builtin", "all"):
+        items.extend(_collect_simple_entries(catalog.builtin_commands, domain))
+    items.sort(key=lambda record: (_KIND_SORT_ORDER.get(str(record["kind"]), 9), str(record["cmd"])))
     return items
 
 
 def find_command_entry(
     catalog: CatalogSpec,
     command_name: str,
-) -> SelfCommandEntry | OssCommandEntry | None:
-    """Look up a single command by exact name across self-made and @oss entries."""
+) -> SelfCommandEntry | OssCommandEntry | BuiltinCommandEntry | None:
+    """Look up a single command by exact name across self-made, @oss, and OS builtin entries."""
     for entry in catalog.commands:
         if entry.command_name == command_name:
             return entry
     for oss_entry in catalog.oss_commands:
         if oss_entry.command_name == command_name:
             return oss_entry
+    for builtin_entry in catalog.builtin_commands:
+        if builtin_entry.command_name == command_name:
+            return builtin_entry
     return None
 
 

@@ -96,6 +96,7 @@ class SelfCommandEntry:
         return {
             "cmd": self.command_name,
             "kind": "self",
+            "origin": "github-repo",
             "repo": self.repo,
             "entrypoint": self.entrypoint,
             "path": f"{self.repo}/{self.entrypoint}",
@@ -121,12 +122,35 @@ class OssCommandEntry:
     command_name: str
     domain: str
     summary: str
+    origin: str = "oss-bundle"
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize into canonical JSON-compatible dictionary."""
         return {
             "cmd": self.command_name,
             "kind": "oss",
+            "origin": self.origin,
+            "domain": self.domain,
+            "summary": self.summary,
+        }
+
+
+@dataclass(frozen=True)
+class BuiltinCommandEntry:
+    """Summary entry for a POSIX shell built-in or macOS core OS command."""
+
+    command_name: str
+    scope: str
+    domain: str
+    summary: str
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize into canonical JSON-compatible dictionary."""
+        return {
+            "cmd": self.command_name,
+            "kind": "builtin",
+            "origin": "os-builtin",
+            "scope": self.scope,
             "domain": self.domain,
             "summary": self.summary,
         }
@@ -167,6 +191,7 @@ class CatalogSpec:
     commands: tuple[SelfCommandEntry, ...]
     oss_commands: tuple[OssCommandEntry, ...]
     pipe_recipes: tuple[PipeRecipeEntry, ...]
+    builtin_commands: tuple[BuiltinCommandEntry, ...] = ()
 
 
 def _is_non_empty_string(candidate: object) -> bool:
@@ -320,6 +345,16 @@ def _build_oss_entry(raw: dict[str, Any]) -> OssCommandEntry:
         command_name=str(raw["cmd"]),
         domain=str(raw["domain"]),
         summary=str(raw["summary"]),
+        origin=str(raw.get("origin", "oss-bundle")),
+    )
+
+
+def _build_builtin_entry(raw: dict[str, Any]) -> BuiltinCommandEntry:
+    return BuiltinCommandEntry(
+        command_name=str(raw["cmd"]),
+        scope=str(raw.get("scope", "os-core")),
+        domain=str(raw["domain"]),
+        summary=str(raw["summary"]),
     )
 
 
@@ -348,6 +383,7 @@ def load_catalog(catalog_path: Path = DEFAULT_CATALOG_PATH) -> CatalogSpec:
         raise ValueError(f"Catalog schema validation failed: {'; '.join(issues)}")
     self_entries = tuple(sorted((_build_self_entry(item) for item in parsed["commands"]), key=lambda item: item.command_name))
     oss_entries = tuple(sorted((_build_oss_entry(item) for item in parsed["oss_commands"]), key=lambda item: item.command_name))
+    builtin_entries = tuple(sorted((_build_builtin_entry(item) for item in parsed.get("builtin_commands", ())), key=lambda item: item.command_name))
     recipes = tuple(_build_recipe_entry(item) for item in parsed["pipe_recipes"])
     return CatalogSpec(
         schema_version=int(parsed["schema_version"]),
@@ -360,4 +396,5 @@ def load_catalog(catalog_path: Path = DEFAULT_CATALOG_PATH) -> CatalogSpec:
         commands=self_entries,
         oss_commands=oss_entries,
         pipe_recipes=recipes,
+        builtin_commands=builtin_entries,
     )

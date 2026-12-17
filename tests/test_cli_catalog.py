@@ -52,12 +52,14 @@ class TestCatalogModelsAndQueries(unittest.TestCase):
     def test_default_catalog_loads_and_covers_self_and_oss_commands(self) -> None:
         catalog = load_catalog(DEFAULT_CATALOG_PATH)
         self.assertEqual(catalog.schema_version, 1)
-        self.assertGreaterEqual(len(catalog.commands), 14)
+        self.assertGreaterEqual(len(catalog.commands), 17)
         self.assertGreaterEqual(len(catalog.oss_commands), 39)
+        self.assertGreaterEqual(len(catalog.builtin_commands), 20)
         self_names = {entry.command_name for entry in catalog.commands}
-        self.assertIn("cli-catalog", self_names)
-        self.assertIn("cli-audit", self_names)
-        self.assertIn("req-lint", self_names)
+        self.assertTrue({"cli-catalog", "cli-audit", "req-lint", "eng-standards", "troubleshooting", "upkeep"} <= self_names)
+        builtins = list_catalog_commands(catalog, kind="builtin")
+        self.assertTrue(all(item["origin"] == "os-builtin" for item in builtins))
+        self.assertIn("cd", {item["cmd"] for item in builtins})
 
     def test_validate_catalog_rejects_missing_keys_and_duplicate_commands(self) -> None:
         self.assertTrue(validate_catalog_dict("not-a-dict"))

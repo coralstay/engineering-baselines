@@ -67,7 +67,7 @@ Examples:
   cli-catalog list --kind self --json | cli-audit --from-stdin --strict
 
 Commands:
-  list          등록된 자체 제작(self)·@oss 명령 목록과 도메인 요약 조회
+  list          자체 제작(self: github-repo)·@oss(oss)·운영체제 빌트인(builtin) 명령 구분 조회
   show          특정 명령의 사용법·입출력 파이프 타입·예시 상세 조회
   pipes         검증된 파이프 조합 레시피 및 상류·하류 호환 명령 탐색
   schema        공식 JSON Schema 2020-12 문서(envelope|ndjson|error|catalog) 출력
@@ -134,7 +134,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="subcommand")
 
     list_parser = subparsers.add_parser("list", help="등록된 명령 목록 조회")
-    list_parser.add_argument("--kind", choices=("self", "oss", "all"), default="self", help="조회 범위 (self | oss | all)")
+    list_parser.add_argument("--kind", choices=("self", "oss", "builtin", "all"), default="self", help="조회 범위 (self | oss | builtin | all)")
     list_parser.add_argument("--domain", default=None, help="도메인 필터 (governance, factory, docs 등)")
     list_parser.add_argument("--stdin-type", default=None, help="표준 입력 파이프 타입 필터")
     list_parser.add_argument("--stdout-type", default=None, help="표준 출력 파이프 타입 필터")

@@ -82,6 +82,22 @@
         "properties": {
           "cmd": { "type": "string", "minLength": 1 },
           "kind": { "type": "string", "const": "oss" },
+          "origin": { "type": "string", "enum": ["oss-bundle", "os-builtin"] },
+          "domain": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "builtin_commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["cmd", "kind", "scope", "domain", "summary"],
+        "properties": {
+          "cmd": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "const": "builtin" },
+          "origin": { "type": "string", "const": "os-builtin" },
+          "scope": { "type": "string", "enum": ["shell-builtin", "os-core"] },
           "domain": { "type": "string", "minLength": 1 },
           "summary": { "type": "string", "minLength": 1 }
         }
