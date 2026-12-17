@@ -276,8 +276,8 @@ class MetamorphicTestingTests(unittest.TestCase):
         single = json.loads(run_tool(CLI_AUDIT_SCRIPT, [str(self.good), "--json"]).stdout)
         doubled = json.loads(run_tool(CLI_AUDIT_SCRIPT, [str(self.good), str(self.good), "--json"]).stdout)
         self.assertEqual(doubled["verdict"], single["verdict"])
-        self.assertEqual(doubled["summary"]["targets"], 2 * single["summary"]["targets"])
-        self.assertEqual(doubled["summary"]["pass"], 2 * single["summary"]["pass"])
+        self.assertEqual(doubled["summary"]["targets"], single["summary"]["targets"])
+        self.assertEqual(doubled["summary"]["pass"], single["summary"]["pass"])
 
         path_env = {"PATH": f"{self.root}{os.pathsep}{os.environ.get('PATH', '')}"}
         abs_checks = json.loads(run_tool(CLI_AUDIT_SCRIPT, [str(self.good), "--json"]).stdout)["results"][0]["checks"][:4]

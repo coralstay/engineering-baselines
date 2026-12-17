@@ -320,6 +320,72 @@ class CliAuditCliAdapterUnitTests(unittest.TestCase):
         with mock.patch("sys.stdout", new=io.StringIO()):
             self.assertEqual(cli_module.main(["--version"]), 0)
 
+    def test_pipe_targets_from_stdin_and_catalog_validation(self) -> None:
+        parser = cli_module.build_parser(color_enabled=False)
+
+        # No target source at all -> exit 2
+        with mock.patch("sys.stderr", new=io.StringIO()):
+            with self.assertRaises(SystemExit) as no_src_exc:
+                cli_module.validate_cli_arguments(parser, parser.parse_args([]))
+        self.assertEqual(no_src_exc.exception.code, 2)
+
+        # Invalid --targets-from value (not '-') -> exit 2
+        with mock.patch("sys.stderr", new=io.StringIO()):
+            with self.assertRaises(SystemExit) as bad_from_exc:
+                cli_module.validate_cli_arguments(parser, parser.parse_args(["--targets-from", "file.txt"]))
+        self.assertEqual(bad_from_exc.exception.code, 2)
+
+        # Empty or invalid --pipe-probe -> exit 2
+        for bad_probe in ("", "   ", "'unclosed"):
+            with mock.patch("sys.stderr", new=io.StringIO()):
+                with self.assertRaises(SystemExit) as bad_probe_exc:
+                    cli_module.validate_cli_arguments(
+                        parser, parser.parse_args(["demo", "--pipe-probe", bad_probe])
+                    )
+            self.assertEqual(bad_probe_exc.exception.code, 2)
+
+        # --targets-from - alone reads stdin and validates
+        tf_args = parser.parse_args(["--targets-from", "-"])
+        cli_module.validate_cli_arguments(parser, tf_args)
+        with mock.patch("sys.stdin", new=io.StringIO("alpha\nalpha\nbeta\n")):
+            resolved_tf, probes_tf = cli_module._resolve_audit_targets(parser, tf_args)
+        self.assertEqual(resolved_tf, ["alpha", "beta"])
+        self.assertEqual(probes_tf, ())
+
+        # --from-stdin alone reads stdin and raises exit 2 on empty stdin or parse error
+        fs_args = parser.parse_args(["--from-stdin"])
+        cli_module.validate_cli_arguments(parser, fs_args)
+        with mock.patch("sys.stdin", new=io.StringIO("gamma\n")):
+            resolved_fs, probes_fs = cli_module._resolve_audit_targets(parser, fs_args)
+        self.assertEqual(resolved_fs, ["gamma"])
+        self.assertEqual(probes_fs, ())
+        with (
+            mock.patch("sys.stdin", new=io.StringIO("")),
+            mock.patch("sys.stderr", new=io.StringIO()),
+        ):
+            with self.assertRaises(SystemExit) as empty_exc:
+                cli_module._resolve_audit_targets(parser, fs_args)
+        self.assertEqual(empty_exc.exception.code, 2)
+
+        # --catalog alone validates and delegates to resolve_catalog_audit_plan
+        cat_args = parser.parse_args(["--catalog", "custom.json"])
+        cli_module.validate_cli_arguments(parser, cat_args)
+        with mock.patch.object(
+            cli_module,
+            "resolve_catalog_audit_plan",
+            return_value=(["req-lint"], (("req-lint", ("--json",)),)),
+        ) as cat_spy:
+            resolved_cat, probes_cat = cli_module._resolve_audit_targets(parser, cat_args)
+        cat_spy.assert_called_once_with("custom.json", [])
+        self.assertEqual(resolved_cat, ["req-lint"])
+        self.assertEqual(probes_cat, (("req-lint", ("--json",)),))
+
+        # Positional target alone must NOT read stdin
+        pos_args = parser.parse_args(["only-positional"])
+        with mock.patch.object(cli_module, "read_pipe_targets", side_effect=AssertionError("must not read stdin")):
+            resolved_pos, _ = cli_module._resolve_audit_targets(parser, pos_args)
+        self.assertEqual(resolved_pos, ["only-positional"])
+
     def test_r5_unrecognized_flag_sanitizes_ansi_and_osc52_stderr(self) -> None:
         from cli_audit.sanitize import find_terminal_escapes
 
