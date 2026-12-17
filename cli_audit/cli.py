@@ -46,6 +46,7 @@ from cli_audit.models import (
     ColorPreference,
     Verdict,
 )
+from cli_audit.pipe_rules import read_pipe_targets
 from cli_audit.probe import SubprocessProber
 from cli_audit.render import JsonReportRenderer, TerminalColorPolicy, TextReportRenderer
 from cli_audit.resolver import PathExecutableResolver
@@ -73,12 +74,17 @@ def _register_pipe_arguments(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Optional argument string to probe CLI-06 pipe JSON/NDJSON envelope contract.",
     )
+    parser.add_argument(
+        "--targets-from",
+        default=None,
+        help="Read target CLI names/paths from stdin ('-') via plain lines, AE-01 JSON, or NDJSON.",
+    )
 
 
 def _register_cli_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "targets",
-        nargs="+",
+        nargs="*",
         help="One or more CLI command names on PATH or explicit executable paths.",
     )
     parser.add_argument(
@@ -161,6 +167,23 @@ def build_parser(color_enabled: bool | None = None) -> argparse.ArgumentParser:
     return parser
 
 
+def _validate_pipe_arguments(
+    parser: argparse.ArgumentParser,
+    parsed_args: argparse.Namespace,
+) -> None:
+    if parsed_args.pipe_probe is not None:
+        try:
+            probe_tokens = shlex.split(parsed_args.pipe_probe)
+        except ValueError as parse_error:
+            parser.error(f"Invalid --pipe-probe argument syntax: {parse_error}")
+        if not probe_tokens:
+            parser.error("--pipe-probe requires at least one argument token")
+    if parsed_args.targets_from is not None and parsed_args.targets_from != "-":
+        parser.error("--targets-from currently supports only '-' (stdin pipe)")
+    if not parsed_args.targets and parsed_args.targets_from is None:
+        parser.error("Provide at least one target or --targets-from -")
+
+
 def validate_cli_arguments(
     parser: argparse.ArgumentParser,
     parsed_args: argparse.Namespace,
@@ -179,13 +202,23 @@ def validate_cli_arguments(
         parser.error(f"--jobs must be an integer between 1 and {MAX_CONCURRENT_JOBS}")
     if parsed_args.max_output_bytes < 1024:
         parser.error("--max-output-bytes must be at least 1024")
-    if parsed_args.pipe_probe is not None:
+    _validate_pipe_arguments(parser, parsed_args)
+
+
+def _resolve_audit_targets(
+    parser: argparse.ArgumentParser,
+    parsed_args: argparse.Namespace,
+) -> list[str]:
+    targets = list(parsed_args.targets)
+    if parsed_args.targets_from == "-":
         try:
-            probe_tokens = shlex.split(parsed_args.pipe_probe)
-        except ValueError as parse_error:
-            parser.error(f"Invalid --pipe-probe argument syntax: {parse_error}")
-        if not probe_tokens:
-            parser.error("--pipe-probe requires at least one argument token")
+            targets.extend(read_pipe_targets(sys.stdin))
+        except ValueError as pipe_error:
+            parser.error(str(pipe_error))
+    deduplicated = list(dict.fromkeys(targets))
+    if not deduplicated:
+        parser.error("No audit targets resolved from arguments or stdin pipe")
+    return deduplicated
 
 
 def _execute_cli(argv: Sequence[str] | None, cancel_event: threading.Event) -> int:
@@ -201,6 +234,7 @@ def _execute_cli(argv: Sequence[str] | None, cancel_event: threading.Event) -> i
     parser = build_parser(color_enabled=parser_color)
     parsed_args = parser.parse_args(argv)
     validate_cli_arguments(parser, parsed_args)
+    resolved_targets = _resolve_audit_targets(parser, parsed_args)
 
     auditor = ContractAuditor(
         PathExecutableResolver(),
@@ -216,7 +250,7 @@ def _execute_cli(argv: Sequence[str] | None, cancel_event: threading.Event) -> i
         pipe_probe_args=pipe_probe_args,
     )
     audit_report = auditor.audit_many(
-        parsed_args.targets,
+        resolved_targets,
         config=config,
         base_env=env_snapshot,
         cancel_event=cancel_event,

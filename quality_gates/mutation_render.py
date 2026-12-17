@@ -32,9 +32,23 @@ from quality_gates.shared import (
 
 def mutation_report_to_dict(report: MutationReport) -> dict[str, object]:
     """Serialize MutationReport into deterministic schema_version=1 JSON dict (AE-01)."""
+    survivor_items = [
+        {
+            "mutant_id": sanitize_utf8_surrogates(outcome.candidate.mutant_id),
+            "path": sanitize_utf8_surrogates(outcome.candidate.file_path),
+            "file_path": sanitize_utf8_surrogates(outcome.candidate.file_path),
+            "line_number": outcome.candidate.line_number,
+            "operator": sanitize_utf8_surrogates(outcome.candidate.operator_name),
+            "description": sanitize_utf8_surrogates(outcome.candidate.description),
+            "diff": sanitize_utf8_surrogates(outcome.candidate.unified_diff_line),
+        }
+        for outcome in report.outcomes
+        if outcome.status == MutantStatus.SURVIVED.value
+    ]
     return {
         "schema_version": report.schema_version,
         "tool": report.tool,
+        "command": "mut-audit",
         "version": report.version,
         "verdict": sanitize_utf8_surrogates(report.verdict),
         "min_score_percent": report.min_score_percent,
@@ -50,18 +64,8 @@ def mutation_report_to_dict(report: MutationReport) -> dict[str, object]:
             "error": report.error_count,
             "mutation_score_percent": report.mutation_score_percent,
         },
-        "survivors": [
-            {
-                "mutant_id": sanitize_utf8_surrogates(outcome.candidate.mutant_id),
-                "file_path": sanitize_utf8_surrogates(outcome.candidate.file_path),
-                "line_number": outcome.candidate.line_number,
-                "operator": sanitize_utf8_surrogates(outcome.candidate.operator_name),
-                "description": sanitize_utf8_surrogates(outcome.candidate.description),
-                "diff": sanitize_utf8_surrogates(outcome.candidate.unified_diff_line),
-            }
-            for outcome in report.outcomes
-            if outcome.status == MutantStatus.SURVIVED.value
-        ],
+        "items": survivor_items,
+        "survivors": survivor_items,
     }
 
 

@@ -32,9 +32,25 @@ from quality_gates.shared import (
 
 def fitness_report_to_dict(report: FitnessReport) -> dict[str, object]:
     """Serialize FitnessReport into deterministic schema_version=1 JSON dict."""
+    violation_items = [
+        {
+            "rule_id": item.rule_id,
+            "severity": item.severity,
+            "path": sanitize_utf8_surrogates(item.file_path),
+            "file_path": sanitize_utf8_surrogates(item.file_path),
+            "symbol_name": sanitize_utf8_surrogates(item.symbol_name),
+            "line_number": item.line_number,
+            "actual_value": item.actual_value,
+            "threshold_value": item.threshold_value,
+            "message": sanitize_utf8_surrogates(item.message),
+            "fingerprint": sanitize_utf8_surrogates(item.fingerprint),
+        }
+        for item in report.violations
+    ]
     return {
         "schema_version": report.schema_version,
         "tool": report.tool,
+        "command": "arch-fitness",
         "version": report.version,
         "verdict": sanitize_utf8_surrogates(report.verdict),
         "summary": {
@@ -44,20 +60,8 @@ def fitness_report_to_dict(report: FitnessReport) -> dict[str, object]:
             "should_violations": sum(1 for item in report.violations if item.severity == "SHOULD"),
             "baselined_suppressed": report.baselined_count,
         },
-        "violations": [
-            {
-                "rule_id": item.rule_id,
-                "severity": item.severity,
-                "file_path": sanitize_utf8_surrogates(item.file_path),
-                "symbol_name": sanitize_utf8_surrogates(item.symbol_name),
-                "line_number": item.line_number,
-                "actual_value": item.actual_value,
-                "threshold_value": item.threshold_value,
-                "message": sanitize_utf8_surrogates(item.message),
-                "fingerprint": sanitize_utf8_surrogates(item.fingerprint),
-            }
-            for item in report.violations
-        ],
+        "items": violation_items,
+        "violations": violation_items,
         "coupling": [
             {
                 "module_name": sanitize_utf8_surrogates(item.module_name),

@@ -21,9 +21,12 @@
 from __future__ import annotations
 
 import json
+from typing import TextIO
 
 from cli_audit.models import CheckResult, CheckStatus, ProbeOutcome, RuleLevel
 from cli_audit.sanitize import find_terminal_escapes, has_unhandled_crash_signature
+
+MAX_PIPE_STDIN_BYTES = 2 * 1024 * 1024
 
 _FIX_PIPE_JSON = (
     "Emit pure RFC 8259 JSON or NDJSON objects with schema_version, tool, and verdict/status "
@@ -144,3 +147,81 @@ def _evaluate_parsed_envelope(outcome: ProbeOutcome) -> CheckResult:
         f"Valid pipe {format_label} envelope ({len(objects)} record(s), exit {outcome.exit_code})",
         outcome.exit_code,
     )
+
+
+def _extract_target_from_record(record: dict[str, object]) -> str | None:
+    for candidate_key in ("cmd", "command", "target", "path", "rel_path", "relative_path", "file", "file_path"):
+        value = record.get(candidate_key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _extract_targets_from_json_object(parsed: object) -> list[str] | None:
+    if not isinstance(parsed, dict):
+        return None
+    for list_key in ("items", "results", "tools"):
+        entries = parsed.get(list_key)
+        if isinstance(entries, list):
+            return [
+                candidate
+                for entry in entries
+                if isinstance(entry, dict) and entry.get("provider") != "prereq"
+                for candidate in (_extract_target_from_record(entry),)
+                if candidate is not None
+            ]
+    single = _extract_target_from_record(parsed)
+    return [single] if single is not None else []
+
+
+def _parse_single_target_line(line: str) -> str | None:
+    if not line:
+        return None
+    if not line.startswith("{"):
+        return line
+    try:
+        parsed_line = json.loads(line)
+    except json.JSONDecodeError as decode_error:
+        raise ValueError(f"Invalid NDJSON line on --targets-from stdin: {decode_error.msg}") from decode_error
+    if isinstance(parsed_line, dict) and parsed_line.get("provider") != "prereq":
+        return _extract_target_from_record(parsed_line)
+    return None
+
+
+def parse_pipe_targets_text(raw_text: str) -> tuple[str, ...]:
+    """Parse target commands/paths from plain lines, AE-01 JSON envelopes, or NDJSON streams."""
+    stripped = raw_text.strip()
+    if not stripped:
+        return ()
+    if stripped.startswith("{"):
+        try:
+            parsed = json.loads(stripped)
+        except json.JSONDecodeError:
+            parsed = None
+        extracted = _extract_targets_from_json_object(parsed)
+        if extracted is not None:
+            return tuple(dict.fromkeys(extracted))
+    targets = [
+        candidate
+        for raw_line in raw_text.splitlines()
+        for candidate in (_parse_single_target_line(raw_line.strip()),)
+        if candidate is not None
+    ]
+    return tuple(dict.fromkeys(targets))
+
+
+def read_pipe_targets(stdin_stream: TextIO, *, max_bytes: int = MAX_PIPE_STDIN_BYTES) -> tuple[str, ...]:
+    """Read bounded target entries from stdin for `--targets-from -` pipe composition."""
+    chunks: list[str] = []
+    total_bytes = 0
+    while True:
+        chunk = stdin_stream.read(65536)
+        if not chunk:
+            break
+        if "\x00" in chunk:
+            raise ValueError("--targets-from stdin contains NUL byte")
+        total_bytes += len(chunk.encode("utf-8", errors="surrogatepass"))
+        if total_bytes > max_bytes:
+            raise ValueError(f"--targets-from stdin exceeds {max_bytes} bytes limit")
+        chunks.append(chunk)
+    return parse_pipe_targets_text("".join(chunks))

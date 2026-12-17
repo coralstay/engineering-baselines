@@ -82,6 +82,7 @@ def _register_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--update-baseline", action="store_true", help="Write current violations atomically to --baseline.")
     parser.add_argument("--strict", action="store_true", help="Treat SHOULD warnings as FAIL.")
     parser.add_argument("--json", action="store_true", dest="output_json", help="Emit schema_version=1 JSON to stdout.")
+    parser.add_argument("--format", choices=("text", "json"), default=None, dest="output_format", help="Output format: text or json (AE-01).")
     parser.add_argument("--color", choices=("auto", "always", "never"), default="auto", help="ANSI color policy.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {QUALITY_GATES_VERSION}")
 
@@ -192,7 +193,7 @@ def _execute_cli(argv: Sequence[str] | None) -> int:
         print(f"error: {sanitize_terminal_text(str(cli_error))}", file=sys.stderr)
         return 2
 
-    if parsed_args.output_json:
+    if parsed_args.output_json or parsed_args.output_format == "json":
         rendered_json = json.dumps(fitness_report_to_dict(report), ensure_ascii=False, indent=2)
         print(escape_c1_controls_for_json(rendered_json))
     else:
