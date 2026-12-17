@@ -644,27 +644,46 @@ class ContractAuditor:
         cancel_event: CancellationToken | None,
     ) -> None:
         effective_pipe_args = self._resolve_target_pipe_probe_args(target, config)
+        pipe_normal_exit: int | None = None
         if effective_pipe_args:
             pipe_request = self._build_request(
                 invocation, effective_pipe_args, config, disable_color=True, use_pty=False, base_env=base_env
             )
             pipe_outcome = self._run_probe(pipe_request, cancel_event)
+            pipe_normal_exit = pipe_outcome.exit_code
             checks_list.append(evaluate_pipe_json_outcome(pipe_outcome))
             checks_list.append(evaluate_pipe_schema_outcome(pipe_outcome))
         if config.check_help_contract:
             checks_list.append(evaluate_help_contract_outcome(help_outcome))
         if config.check_broken_pipe:
-            broken_pipe_request = ProbeRequest(
-                executable=invocation,
-                probe_arguments=("--help",),
-                timeout_seconds=config.timeout_seconds,
-                disable_color=True,
-                use_pty=False,
-                max_output_bytes=config.max_output_bytes,
-                base_env=base_env,
-                close_stdout=True,
-            )
-            checks_list.append(evaluate_broken_pipe_outcome(self._run_probe(broken_pipe_request, cancel_event)))
+            probe_specs: list[tuple[tuple[str, ...], frozenset[int]]] = [(("--help",), frozenset({141, -13}))]
+            if effective_pipe_args:
+                pipe_allowed = (
+                    frozenset({141, -13, pipe_normal_exit})
+                    if pipe_normal_exit not in (None, 0)
+                    else frozenset({141, -13})
+                )
+                probe_specs.append((tuple(effective_pipe_args), pipe_allowed))
+            broken_pipe_result: CheckResult | None = None
+            for probe_args, allowed_codes in probe_specs:
+                broken_pipe_request = ProbeRequest(
+                    executable=invocation,
+                    probe_arguments=probe_args,
+                    timeout_seconds=config.timeout_seconds,
+                    disable_color=True,
+                    use_pty=False,
+                    max_output_bytes=config.max_output_bytes,
+                    base_env=base_env,
+                    close_stdout=True,
+                )
+                broken_pipe_result = evaluate_broken_pipe_outcome(
+                    self._run_probe(broken_pipe_request, cancel_event),
+                    allowed_exit_codes=allowed_codes,
+                )
+                if broken_pipe_result.status != CheckStatus.PASS.value:
+                    break
+            assert broken_pipe_result is not None
+            checks_list.append(broken_pipe_result)
 
     def audit_target(
         self,

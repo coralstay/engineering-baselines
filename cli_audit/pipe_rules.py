@@ -207,14 +207,20 @@ def parse_pipe_targets_text(raw_text: str) -> tuple[str, ...]:
             parsed = None
         extracted = _extract_targets_from_json_object(parsed)
         if extracted is not None:
-            return tuple(dict.fromkeys(extracted))
+            resolved_json = tuple(dict.fromkeys(extracted))
+            if any("\x00" in target for target in resolved_json):
+                raise ValueError("--targets-from stdin contains NUL byte")
+            return resolved_json
     targets = [
         candidate
         for raw_line in raw_text.splitlines()
         for candidate in (_parse_single_target_line(raw_line.strip()),)
         if candidate is not None
     ]
-    return tuple(dict.fromkeys(targets))
+    resolved_targets = tuple(dict.fromkeys(targets))
+    if any("\x00" in target for target in resolved_targets):
+        raise ValueError("--targets-from stdin contains NUL byte")
+    return resolved_targets
 
 
 def read_pipe_targets(stdin_stream: TextIO, *, max_bytes: int = MAX_PIPE_STDIN_BYTES) -> tuple[str, ...]:

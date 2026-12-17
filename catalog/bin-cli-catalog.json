@@ -145,7 +145,7 @@
       "domain": "session",
       "summary": "전 저장소 에이전트 세션 체크포인트 조회·재개·저장 도구",
       "usage": "ck {ls,go,save,query,show,validate,schema,...} [--format text|json|ndjson] [--json]",
-      "subcommands": ["ls", "go", "save", "here", "workspace", "list", "query", "show", "resume", "apply", "validate", "schema"],
+      "subcommands": ["ls", "go", "save", "here", "workspace", "list", "query", "show", "resume", "apply", "tick", "add-todo", "patch", "diff", "render", "validate", "schema", "prompt", "ingest", "snap", "launch"],
       "formats": ["text", "json", "ndjson"],
       "stdin_flag": null,
       "stdin_types": ["none"],
@@ -217,7 +217,7 @@
       "pipe_probe": "runtime matrix --json",
       "examples": [
         "dev-toolchain runtime matrix --json",
-        "dev-toolchain workspace tools status --json | cli-audit --from-stdin --strict"
+        "dev-toolchain workspace tools status --json | jq '.summary'"
       ],
       "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
@@ -279,8 +279,8 @@
       "stdout_types": ["status-report"],
       "pipe_probe": "status --json {repo}",
       "examples": [
-        "git-commit-tool status --json .",
-        "git-commit-tool install --dry-run --json . | jq '.summary'"
+        "git-commit-tool status --json cli-showcase",
+        "git-commit-tool install --dry-run --json cli-showcase | jq '.summary'"
       ],
       "migration_notes": "CLI-01~CLI-08 준수 완료"
     },
@@ -292,8 +292,8 @@
       "language": "python",
       "domain": "tracing",
       "summary": "커널 eBPF L2 XDP~L7 Uprobe 나노초 지연 및 프로토콜 추적 컨트롤러",
-      "usage": "krayctl {proto,status,verify,test,trace,selftest,build,sync} [--format text|json|ndjson] [--json]",
-      "subcommands": ["proto", "status", "verify", "test", "trace", "selftest", "build", "sync"],
+      "usage": "krayctl {status,verify,test,trace,proto,selftest,build,sync,claims,run-all,chaos,dashboard,inspect,install,uninstall} [--format text|json|ndjson] [--json]",
+      "subcommands": ["status", "verify", "test", "trace", "proto", "selftest", "build", "sync", "claims", "run-all", "chaos", "dashboard", "inspect", "install", "uninstall"],
       "formats": ["text", "json", "ndjson"],
       "stdin_flag": null,
       "stdin_types": ["none"],
@@ -322,7 +322,7 @@
       "pipe_probe": "stats --json {repo}/templates/srs-ears-template.md",
       "examples": [
         "req-lint stats --json dev-tools/requirements-engineering/templates/srs-ears-template.md",
-        "source-header status --format ndjson . | req-lint check --from-stdin --strict --json"
+        "source-header status --format ndjson dev-tools/requirements-engineering/templates/srs-ears-template.md | req-lint check --from-stdin --strict --json"
       ],
       "migration_notes": "CLI-01~CLI-08 준수 완료(--files-from - 하위 호환 유지)"
     },
@@ -405,7 +405,7 @@
       "stdout_types": ["task-list"],
       "pipe_probe": "--dry-run --json {repo}",
       "examples": [
-        "work-order --dry-run --json .",
+        "work-order --dry-run --json coralstay-software-factory/components/claude-code-agile-hooks",
         "work-order --dry-run --json coralstay-software-factory/components/claude-code-agile-hooks | agent-orchestrator plan --from-stdin --json"
       ],
       "migration_notes": "CLI-01~CLI-08 준수 완료"
@@ -485,7 +485,7 @@
     {
       "id": "catalog-full-schema-audit",
       "title": "단일 정본 카탈로그 기반 CLI-01~CLI-09 일괄 스키마·도움말·파이프 검증",
-      "pipeline": "cli-audit --catalog --help-contract --strict --json | jq '.summary'",
+      "pipeline": "cli-audit --catalog --jobs 4 --timeout 15 --help-contract --broken-pipe --strict --json | jq '.summary'",
       "commands": ["cli-audit", "jq"],
       "data_type": "audit-report"
     },

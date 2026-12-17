@@ -250,6 +250,15 @@ def _handle_schema(parsed_args: argparse.Namespace, output_format: str) -> int:
             print(f"{item['id']:<10} {item['path']}")
         return 0
     schema_document = load_schema_document(DEFAULT_SCHEMAS_DIR, parsed_args.name)
+    if output_format == "ndjson":
+        emit_pipe_envelope(
+            command="schema",
+            verdict="PASS",
+            summary={"name": parsed_args.name},
+            items=[{"name": parsed_args.name, "schema": schema_document}],
+            output_format="ndjson",
+        )
+        return 0
     if output_format == "json":
         print(render_pipe_envelope(command="schema", verdict="PASS", summary={"name": parsed_args.name}, items=[schema_document], output_format="json"))
         return 0

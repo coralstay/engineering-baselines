@@ -42,6 +42,8 @@ _FIX_BROKEN_PIPE = (
 )
 _BROKEN_PIPE_STDERR_MARKERS: tuple[str, ...] = (
     "BrokenPipeError",
+    "Broken pipe",
+    "write error",
     "Exception ignored",
     "Traceback (most recent call last):",
     "panicked at ",
@@ -170,13 +172,17 @@ def evaluate_help_contract_outcome(outcome: ProbeOutcome) -> CheckResult:
     return CheckResult("CLI-08", RuleLevel.SHOULD.value, CheckStatus.PASS.value, "Conforms to unified 6-section help contract (Usage/Examples/Options/Exit Codes)", outcome.exit_code)
 
 
-def evaluate_broken_pipe_outcome(outcome: ProbeOutcome) -> CheckResult:
+def evaluate_broken_pipe_outcome(
+    outcome: ProbeOutcome,
+    *,
+    allowed_exit_codes: frozenset[int] = _POSIX_SIGPIPE_EXIT_CODES,
+) -> CheckResult:
     """Evaluate CLI-09 (closed-pipe EPIPE/SIGPIPE stderr cleanliness and POSIX 141/-13 exit)."""
     if outcome.error is not None:
         return CheckResult("CLI-09", RuleLevel.MUST.value, CheckStatus.FAIL.value, f"Closed-pipe probe failed: {outcome.error}", outcome.exit_code, remediation_hint=_FIX_BROKEN_PIPE)
     for marker in _BROKEN_PIPE_STDERR_MARKERS:
         if marker in outcome.stderr:
             return CheckResult("CLI-09", RuleLevel.MUST.value, CheckStatus.FAIL.value, f"Closed stdout pipe leaked {marker!r} to stderr (exit {outcome.exit_code})", outcome.exit_code, remediation_hint=_FIX_BROKEN_PIPE)
-    if outcome.exit_code not in _POSIX_SIGPIPE_EXIT_CODES:
+    if outcome.exit_code not in allowed_exit_codes:
         return CheckResult("CLI-09", RuleLevel.MUST.value, CheckStatus.FAIL.value, f"Expected POSIX SIGPIPE exit code 141 (or -13) on closed pipe, got {outcome.exit_code}", outcome.exit_code, remediation_hint=_FIX_BROKEN_PIPE)
     return CheckResult("CLI-09", RuleLevel.MUST.value, CheckStatus.PASS.value, f"Handled closed stdout pipe cleanly (exit {outcome.exit_code}, no BrokenPipeError on stderr)", outcome.exit_code)
