@@ -68,6 +68,7 @@ SCHEMA_FILE_MAP: dict[str, str] = {
     "ndjson": "cli-ndjson-record.v1.schema.json",
     "error": "cli-error.v1.schema.json",
     "catalog": "cli-catalog.v1.schema.json",
+    "turn_snapshot": "cli-turn-snapshot.v1.schema.json",
 }
 
 

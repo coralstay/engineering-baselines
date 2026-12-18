@@ -9,7 +9,8 @@
       "envelope": "schemas/cli-envelope.v1.schema.json",
       "ndjson": "schemas/cli-ndjson-record.v1.schema.json",
       "error": "schemas/cli-error.v1.schema.json",
-      "catalog": "schemas/cli-catalog.v1.schema.json"
+      "catalog": "schemas/cli-catalog.v1.schema.json",
+      "turn_snapshot": "schemas/cli-turn-snapshot.v1.schema.json"
     }
   },
   "common_verbs": {
@@ -49,6 +50,7 @@
     "audit-report": "판정(verdict)·요약(summary)·항목(items)을 담은 검사·감사 보고서",
     "status-report": "환경·설치·훅·런타임 상태를 담은 점검 보고서",
     "markdown-doc": "표준 입력(-)으로 전달되는 원시 UTF-8 마크다운 문서",
+    "turn-snapshot": "턴별 호출 명령·계층 분류·SHA-256을 담은 NDJSON 실행 스냅샷 레코드",
     "none": "파이프 표준 입력을 소비하지 않는 독립 조회·실행 도구"
   },
   "commands": [
@@ -199,6 +201,27 @@
         "cli-catalog list --kind self --json | cli-audit --from-stdin --strict"
       ],
       "migration_notes": "CLI-01~CLI-09 기준 레퍼런스 구현"
+    },
+    {
+      "cmd": "cli-matrix",
+      "kind": "self",
+      "repo": "dev-tools/engineering-baselines",
+      "entrypoint": "cli-matrix.py",
+      "language": "python",
+      "domain": "governance",
+      "summary": "에이전트 매 턴 명령어 실행 매트릭스·스냅샷(NDJSON) 기록·실험 루브릭 자동 채점기",
+      "usage": "cli-matrix {capture,report,rubric,schema} [options] [arguments...]",
+      "subcommands": ["capture", "report", "rubric", "schema"],
+      "formats": ["text", "json", "ndjson"],
+      "stdin_flag": "--from-stdin",
+      "stdin_types": ["turn-snapshot"],
+      "stdout_types": ["turn-snapshot", "audit-report"],
+      "pipe_probe": "schema --json",
+      "examples": [
+        "cli-matrix capture --source transcript.jsonl --experiment EXP-2 --arm cli-only --out run.ndjson --json",
+        "cli-matrix capture --record-cmd \"cli-catalog list --kind self --json | jq .\" --format ndjson | cli-matrix rubric --from-stdin --strict --json"
+      ],
+      "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
       "cmd": "dev-toolchain",
@@ -477,7 +500,7 @@
   "pipe_recipes": [
     {
       "id": "catalog-to-audit",
-      "title": "자체 제작 명령줄 도구 17종 전수 블랙박스 계약 감사",
+      "title": "자체 제작 명령줄 도구 전수 블랙박스 계약 감사",
       "pipeline": "cli-catalog list --kind self --json | cli-audit --from-stdin --strict --json",
       "commands": ["cli-catalog", "cli-audit"],
       "data_type": "tool-list"
@@ -523,6 +546,13 @@
       "pipeline": "upkeep runbooks --format ndjson | jq -r '.path'",
       "commands": ["upkeep", "jq"],
       "data_type": "path-list"
+    },
+    {
+      "id": "matrix-capture-to-rubric",
+      "title": "매 턴 명령어 스냅샷 캡처 결과를 루브릭 자동 채점기로 파이프 전달",
+      "pipeline": "cli-matrix capture --record-cmd \"cli-catalog list --kind self --json | jq .\" --format ndjson | cli-matrix rubric --from-stdin --strict --json",
+      "commands": ["cli-matrix"],
+      "data_type": "turn-snapshot"
     }
   ]
 }

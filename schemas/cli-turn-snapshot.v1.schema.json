@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/coralstay/engineering-baselines/schemas/cli-turn-snapshot.v1.schema.json",
+  "title": "CLI Per-Turn Command Execution Snapshot (v1)",
+  "description": "Append-only NDJSON record capturing all CLI commands, pipe chains, 3-tier catalog classifications, exit codes, and rubric signals observed in a single agent turn.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "experiment_id",
+    "arm",
+    "task_id",
+    "agent",
+    "session_id",
+    "turn_index",
+    "timestamp_utc",
+    "invocations",
+    "turn_summary",
+    "snapshot_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "record_type": {
+      "const": "turn_snapshot"
+    },
+    "experiment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arm": {
+      "type": "string",
+      "enum": ["cli-only", "free-shell", "hooks-strict", "prompt-only", "pilot"]
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "agent": {
+      "type": "string",
+      "enum": ["antigravity", "claude", "claude-other", "codex", "unknown"]
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "turn_index": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "invocations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seq",
+          "step_index",
+          "pipeline_stages",
+          "stage_tiers",
+          "pipe_depth",
+          "exit_code",
+          "escaped_catalog",
+          "unregistered_tools"
+        ],
+        "properties": {
+          "seq": { "type": "integer", "minimum": 1 },
+          "step_index": { "type": ["integer", "null"] },
+          "pipeline_stages": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "stage_tiers": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["self", "oss", "builtin", "unregistered"],
+            "properties": {
+              "self": { "type": "integer", "minimum": 0 },
+              "oss": { "type": "integer", "minimum": 0 },
+              "builtin": { "type": "integer", "minimum": 0 },
+              "unregistered": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "pipe_depth": { "type": "integer", "minimum": 0 },
+          "exit_code": { "type": ["integer", "null"] },
+          "escaped_catalog": { "type": "boolean" },
+          "unregistered_tools": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "turn_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_calls",
+        "total_stages",
+        "piped_calls",
+        "failed_calls",
+        "unique_tools",
+        "tier_counts",
+        "catalog_adherence_ratio",
+        "unregistered_tools"
+      ],
+      "properties": {
+        "total_calls": { "type": "integer", "minimum": 0 },
+        "total_stages": { "type": "integer", "minimum": 0 },
+        "piped_calls": { "type": "integer", "minimum": 0 },
+        "failed_calls": { "type": "integer", "minimum": 0 },
+        "unique_tools": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "tier_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["self", "oss", "builtin", "unregistered"],
+          "properties": {
+            "self": { "type": "integer", "minimum": 0 },
+            "oss": { "type": "integer", "minimum": 0 },
+            "builtin": { "type": "integer", "minimum": 0 },
+            "unregistered": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "catalog_adherence_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "unregistered_tools": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

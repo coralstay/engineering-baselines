@@ -1,11 +1,15 @@
 {
   "include": [
     "cli-audit.py",
+    "cli-catalog.py",
+    "cli-matrix.py",
     "cli_runtime.py",
     "mut-audit.py",
     "arch-fitness.py",
     "pyproject.toml",
     "cli_audit/**",
+    "cli_catalog/**",
+    "cli_matrix/**",
     "quality_gates/**",
     "tests/**",
     "docs/**",

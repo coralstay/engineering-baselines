@@ -9,3 +9,6 @@ coverage.xml
 raw/
 *.pdf
 *.epub
+
+# 로컬 세션 원시 스냅샷 격리 (개인 세션 경로·타임스탬프 원격 유출 방지)
+experiments/raw/

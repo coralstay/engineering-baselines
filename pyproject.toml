@@ -17,4 +17,4 @@ src = ["."]
 select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP", "C4", "RUF100"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["cli_audit", "cli_runtime", "quality_gates", "tests"]
+known-first-party = ["cli_audit", "cli_catalog", "cli_matrix", "cli_runtime", "quality_gates", "tests"]
