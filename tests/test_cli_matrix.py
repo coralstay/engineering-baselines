@@ -77,8 +77,8 @@ class TestCliMatrix(unittest.TestCase):
         self.assertEqual(fallback, [["cli-catalog", "jq"]])
 
     def test_03_antigravity_and_claude_transcript_collectors(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            agy_path = Path(tmp) / "agy.jsonl"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            agy_path = Path(temp_dir) / "agy.jsonl"
             agy_lines = [
                 {"step_index": 0, "type": "USER_INPUT", "created_at": "2026-12-18T00:00:00Z", "content": "hi"},
                 {
@@ -104,7 +104,7 @@ class TestCliMatrix(unittest.TestCase):
             self.assertEqual(turns[0].events[0].exit_code, 0)
             self.assertEqual(turns[1].events[0].exit_code, 1)
 
-            claude_path = Path(tmp) / "claude.jsonl"
+            claude_path = Path(temp_dir) / "claude.jsonl"
             claude_lines = [
                 {"event": "UserPromptSubmit", "timestamp": "2026-12-18T00:00:00Z"},
                 {"event": "PostToolUse", "tool": "Bash", "command": "req-lint check SRS.md --json | jq ."},
@@ -116,8 +116,8 @@ class TestCliMatrix(unittest.TestCase):
             self.assertIn("req-lint", c_turns[0].events[0].command_line)
 
     def test_04_snapshot_sha256_integrity_and_rubric_scoring(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            agy_path = Path(tmp) / "agy.jsonl"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            agy_path = Path(temp_dir) / "agy.jsonl"
             agy_path.write_text(
                 "\n".join([
                     json.dumps({"type": "USER_INPUT", "created_at": "2026-12-18T00:00:00Z"}),
@@ -144,7 +144,7 @@ class TestCliMatrix(unittest.TestCase):
                 )
                 for turn in turns
             ]
-            out_file = Path(tmp) / "run.ndjson"
+            out_file = Path(temp_dir) / "run.ndjson"
             write_snapshots_ndjson(out_file, snaps)
             reloaded = load_snapshots_from_text(out_file.read_text(encoding="utf-8"))
             self.assertEqual(len(reloaded), 1)
@@ -206,19 +206,75 @@ class TestCliMatrix(unittest.TestCase):
         self.assertEqual(rub.returncode, 1)
         self.assertEqual(json.loads(rub.stdout)["verdict"], "FAIL")
 
-        pipe_proc = subprocess.Popen(
+        pipe_process = subprocess.Popen(
             [sys.executable, "-B", str(CLI_MATRIX_SCRIPT), "schema", "--json"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=env,
         )
-        assert pipe_proc.stdout is not None and pipe_proc.stderr is not None
-        pipe_proc.stdout.close()
-        stderr_bytes = pipe_proc.stderr.read()
-        pipe_proc.stderr.close()
-        rc = pipe_proc.wait(timeout=5)
-        self.assertIn(rc, (141, -13))
+        assert pipe_process.stdout is not None and pipe_process.stderr is not None
+        pipe_process.stdout.close()
+        stderr_bytes = pipe_process.stderr.read()
+        pipe_process.stderr.close()
+        exit_code = pipe_process.wait(timeout=5)
+        self.assertIn(exit_code, (141, -13))
         self.assertEqual(stderr_bytes, b"")
+
+    def test_06_unified_rubric_doc_provenance_and_cross_experiment_parity(self) -> None:
+        rubric_doc = (REPO_ROOT / "docs" / "experiment-rubric.md").read_text(encoding="utf-8")
+        for required_citation in (
+            "단일 공통 루브릭 불변식",
+            "Susan M. Brookhart (2013)",
+            "Patricia C. Smith & Lorne M. Kendall (1963)",
+            "arXiv:2310.06770",
+            "SWE-bench",
+            "arXiv:2406.12045",
+            "pass^k",
+            "arXiv:2407.01502",
+            "AI Agents That Matter",
+            "ISO/IEC 25010:2023",
+            "NIST AI 100-1 (2023)",
+            "Nicole Forsgren",
+            "SPACE",
+            "실험 1 · 실험 2 공통",
+        ):
+            self.assertIn(required_citation, rubric_doc, f"Missing rubric provenance: {required_citation}")
+
+        env = {**os.environ, "NO_COLOR": "1"}
+        axes_by_experiment: dict[str, list[str]] = {}
+        for exp_id, arm in (("EXP-1", "hooks-strict"), ("EXP-2", "cli-only")):
+            captured = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(CLI_MATRIX_SCRIPT),
+                    "capture",
+                    "--record-cmd",
+                    "cli-catalog list --kind self --json | jq .",
+                    "--experiment",
+                    exp_id,
+                    "--arm",
+                    arm,
+                    "--format",
+                    "ndjson",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=True,
+            )
+            scored = subprocess.run(
+                [sys.executable, "-B", str(CLI_MATRIX_SCRIPT), "rubric", "--from-stdin", "--json"],
+                input=captured.stdout,
+                capture_output=True,
+                text=True,
+                env=env,
+                check=True,
+            )
+            payload = json.loads(scored.stdout)
+            axes_by_experiment[exp_id] = [item["axis"] for item in payload["items"]]
+        self.assertEqual(len(axes_by_experiment["EXP-1"]), 6)
+        self.assertEqual(axes_by_experiment["EXP-1"], axes_by_experiment["EXP-2"])
 
 
 if __name__ == "__main__":
