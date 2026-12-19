@@ -16,5 +16,13 @@
     "templates/**",
     "README.md"
   ],
-  "exclude": ["raw/**", "backlog/**"]
+  "exclude": [
+    "raw/**",
+    "backlog/**",
+    "docs/docsync/facts.v1.json",
+    "docs/docsync/evidence.v1.json",
+    "docs/.legacy/**",
+    "**/.legacy/**",
+    "**/*.legacy"
+  ]
 }
