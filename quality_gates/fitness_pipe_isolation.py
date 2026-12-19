@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-17'
-# updated_date: '2026-12-17'
+# updated_date: '2026-12-19'
 # ---
 # [왜] 명령줄 도구들이 타 저장소 내부 파이썬 패키지를 직접 임포트하거나 소켓·로컬 HTTP 서버·공유 메모리로
 #   우회 통신하면 언어 경계(Python/Java/Swift)와 저장소 소유권 격리(decision-25)가 붕괴한다.
@@ -38,6 +38,7 @@ KNOWN_CLI_INTERNAL_PACKAGES: frozenset[str] = frozenset(
     {
         "ckpt_core",
         "cli_audit",
+        "docsync_core",
         "doctree",
         "kray",
         "quality_gates",

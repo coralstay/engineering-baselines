@@ -266,6 +266,28 @@
       "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
+      "cmd": "docsync",
+      "kind": "self",
+      "repo": "docsync",
+      "entrypoint": "docsync.py",
+      "language": "python",
+      "domain": "governance",
+      "summary": "외부 의존성 없는 오프라인 결정론적 다중 저장소 문서일치·단일 사실 원장·마커 슬롯·주장 린트·SVG 배지·.legacy 아카이브 엔진",
+      "usage": "docsync {status,sync,check,lint,badges,hub,archive-legacy,schema} [path] [--format text|json|ndjson] [--json] [--strict]",
+      "subcommands": ["status", "sync", "check", "lint", "badges", "hub", "archive-legacy", "schema"],
+      "formats": ["text", "json", "ndjson"],
+      "stdin_flag": null,
+      "stdin_types": ["none"],
+      "stdout_types": ["audit-report", "status-report"],
+      "pipe_probe": "status {repo} --json",
+      "examples": [
+        "docsync status . --json",
+        "docsync check . --strict --json",
+        "docsync hub . --workspace-root .. --check --json"
+      ],
+      "migration_notes": "CLI-01~CLI-09 표준 신규 구현"
+    },
+    {
       "cmd": "eng-standards",
       "kind": "self",
       "repo": "dev-tools/engineering-standards",
