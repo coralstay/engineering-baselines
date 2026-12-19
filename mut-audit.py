@@ -6,14 +6,14 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-11'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] 외부 PyPI 변이 도구 없이 오프라인·시스템 Python 3.9+ 환경에서 핵심 도메인 모듈의 실제 Mutation Score를
 #   측정하고 약한 단언(Weak Assertions)을 자동 적발하기 위한 독립 CLI 진입점이 필요하다.
 #   또한 --workers > 1 실행 중 SIGTERM/SIGINT 취소 전파와 .quality-gates.json source_paths·exclude_globs 연동을 보장한다.
 #   참고 도서: 리팩터링 2판(Split Phase), 유닛 테스팅 단위 테스트(Vladimir Khorikov), 만들면서 배우는 클린아키텍처,
 #   Code Complete 2(Ch.8.1 입력 경계 검증).
-#   참고 논문·표준: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf), POSIX.1-2024 §12.2 & Signal Cancellation,
+#   참고 논문·표준: Papadakis et al. 2019 (DOI: 10.1016/bs.adcom.2018.03.015), POSIX.1-2024 §12.2 & Signal Cancellation,
 #   clig.dev, no-color.org, Python signal Docs Note on SIGPIPE, docs/cli-standards/02-agent-ergonomic-cli-spec.md (AE-01, AE-07, AE-08).
 # [동작] 입력: 변이 대상 Python 파일 경로(생략 시 .quality-gates.json source_paths 사용) 및 실행·격리·점수 옵션 →
 #   처리: 공유 취소 이벤트 기반 시그널 가드 및 경계 검증 후 quality_gates.mutation 5단계 파이프라인을 디스크 무수정 실행 →

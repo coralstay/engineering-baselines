@@ -5,13 +5,13 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] quality_gates/mutation_{models,render,coverage,operators,git,sandboxes}.py가 29%~57% 변이 점수에 머물러
 #   TCE 무력화, optimize=1 회귀, bool 경계 배제 누락, 헝크 카운팅·스푸핑 방어 훼손, 10MiB/제외/.venv/PYTHONPATH 가드
 #   삭제가 미탐되었다. 고속 인프로세스 직접 단위 테스트로 전 모듈 >= 85% Mutation Score를 달성한다.
 #   참고 도서: 유닛 테스팅 단위 테스트(Vladimir Khorikov), 레거시코드활용전략(Michael Feathers — Characterization Tests).
-#   참고 논문·표준: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf),
+#   참고 논문·표준: Papadakis et al. 2019 (DOI: 10.1016/bs.adcom.2018.03.015),
 #   PEP 626, ISO/IEC/IEEE 29119-4:2021, ISTQB CTFL v4.0.1, CWE-88.
 # [동작] 입력: 변이 후보/결과 값 객체, 합성 AST 소스, unified diff 문자열, 격리 임시 디렉터리 →
 #   처리: 6개 하위 변이 엔진 모듈의 모든 분기·경계·에러 경로를 직접 단언 →

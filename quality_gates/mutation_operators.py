@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] 기존 mutation.py의 generate_mutants_for_source()는 변이마다 전체 파일 재파싱·재역파싱·원본 바이트코드 재디스어셈블·
 #   O(N^2) difflib를 반복해 fitness.py 생성에만 105.96초가 걸렸고, TCE가 compile(optimize=1)을 사용해
@@ -579,7 +579,7 @@ def generate_mutants_for_source(
 #   개념: 타입 계층 방어 · 경계값 변이
 # 3 optimize=0 기본 TCE 바이트코드 동치 판별
 #   설명: compile(optimize=0) 기본값으로 상수 폴딩 동치는 제거하되 assert/__debug__ 비동치 변이는 무음 폐기하지 않고 보존한다.
-#   관련: Papadakis et al. 2019 TCE (https://arxiv.org/pdf/1808.05969.pdf), tests/test_quality_gates_mutation.py
+#   관련: Papadakis et al. 2015 TCE (ICSE 2015, DOI: 10.1109/ICSE.2015.103), Papadakis et al. 2019 (DOI: 10.1016/bs.adcom.2018.03.015), tests/test_quality_gates_mutation.py
 #   개념: Trivial Compiler Equivalence(TCE) · 동치 변이 건전성
 # 4 Shebang · PEP 263 인코딩 헤더 보존 및 다중 행 기본인자 스팬 매핑
 #   설명: ast.unparse가 소실시키는 #!/usr/bin/env python3 및 PEP 263 인코딩 주석을 변이 소스에 복원해 실행 스크립트 위양성 KILLED를 차단하고, 다중 행 FunctionDef 기본인자 상수를 def 행에 매핑해 PEP 626 미커버 오분류를 방지한다.

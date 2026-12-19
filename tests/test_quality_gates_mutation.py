@@ -5,14 +5,14 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] Mutation Testing 엔진 자체의 정확성(UNCOVERED_SKIP 분모 산입, ShadowCopy 전 확장자 픽스처 복사,
 #   MetaPath __file__ 보존 LSP 동치성, optimize=0 assert 변이 보존, diff.noprefix=true 및 '++ b/' 방어,
 #   고속 변이 생성)과 핵심 모듈(cli_audit/rules·sanitize·render, cli_runtime, quality_gates/shared)의
 #   실제 Mutation Score >= 85%를 상시 검증한다.
 #   참고 도서: 유닛 테스팅 단위 테스트(Vladimir Khorikov), 만들면서 배우는 클린아키텍처(LSP), 리팩터링 2판.
-#   참고 논문·표준: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf), Jia & Harman 2011 IEEE TSE, CWE-88.
+#   참고 논문·표준: Papadakis et al. 2019 (DOI: 10.1016/bs.adcom.2018.03.015), Jia & Harman 2011 IEEE TSE, CWE-88.
 # [동작] 입력: 핵심 프로덕션 모듈과 임시 격리 저장소·Git 저장소 픽스처 →
 #   처리: 실제 변이 실행(ShadowCopy/MetaPath/병렬), 분모·TCE·Git diff·성능 회귀 단언 →
 #   출력: 전 케이스 통과 시 exit 0

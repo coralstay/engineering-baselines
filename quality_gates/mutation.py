@@ -5,14 +5,14 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-11'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] 기존 1,119줄 단일 God 모듈(임포트 15/15 상한)을 Ports & Adapters 및 Split Phase 경계에 따라
 #   7개 응집 서브모듈(mutation_models, mutation_operators, mutation_sandboxes, mutation_git,
 #   mutation_coverage, mutation_runner, mutation_render)로 분해하되 기존 공개 API 계약을 100% 보존한다.
 #   참고 도서: 만들면서 배우는 클린아키텍처(Ports & Adapters), 소프트웨어 아키텍처 The Hard Parts(Ch.7),
 #   리팩터링 2판(Split Phase · Extract Module · Facade), 클린 소프트웨어(SRP · LSP · DIP).
-#   참고 논문·표준: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf), ISO/IEC 25010:2023 Maintainability.
+#   참고 논문·표준: Papadakis et al. 2019 (DOI: 10.1016/bs.adcom.2018.03.015), ISO/IEC 25010:2023 Maintainability.
 # [동작] 입력: `from quality_gates.mutation import ...` 임포트 요청 →
 #   처리: 하위 7개 응집 모듈의 공개 값 객체·포트·어댑터·엔진·렌더러 심볼 재노출 →
 #   출력: 하위 호환 `__all__` 공개 네임스페이스

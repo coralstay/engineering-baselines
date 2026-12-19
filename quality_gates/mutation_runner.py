@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] 기존 mutation.py의 ThreadPoolExecutor with 블록은 SIGTERM/SIGINT 시 cancel_futures나 취소 토큰 없이
 #   모든 워커 종료까지 대기해 --workers > 1 실행이 타임아웃 동안 행(hang)에 빠졌고, 샌드박스 기준선 검증이 없어
@@ -387,7 +387,7 @@ def run_mutation_audit(  # ---- 2
 # ======== 노트 ========
 # 1 무편향 균등 변이 샘플링 및 다중 행 커버리지 교차 판정
 #   설명: max_mutants 샘플링을 covered/uncovered 분할 전 전체 비동치 풀에 결정론적 균등 적용해 Papadakis 변이 점수 왜곡을 막고, candidate_intersects_lines로 Python 3.14 다중 행 if/return 미커버 오분류를 교정한다.
-#   관련: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf), PEP 626, ISO/IEC/IEEE 29119-4:2021
+#   관련: Papadakis et al. 2019 (DOI: 10.1016/bs.adcom.2018.03.015), PEP 626, ISO/IEC/IEEE 29119-4:2021
 #   개념: 변이 샘플링 무편향성 · 다중 행 커버리지 가지치기 건전성
 # 2 병렬 변이 워커 즉시 취소 전파
 #   설명: CompositeCancellationToken · await_future_interruptibly · cancel_futures=True 조합으로 --workers > 1 실행 중 SIGTERM/SIGINT 수신 시 모든 워커 서브프로세스 그룹을 즉각 회수한다.

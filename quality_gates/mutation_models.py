@@ -5,12 +5,12 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] 기존 1,119줄 단일 mutation.py에서 도메인 값 객체·포트·점수 산식을 분리하고,
 #   UNCOVERED_SKIP을 분모에서 제외해 0% 테스트 코드와 서브프로세스 CLI를 100.0% PASS로 오판하던 치명 결함을 교정한다.
 #   참고 도서: 만들면서 배우는 클린아키텍처(Ports & Adapters), 리팩터링 2판(Extract Module), 클린 소프트웨어(SRP · DIP).
-#   참고 논문·표준: Papadakis et al. 2019 "Mutation Testing Advances" (https://arxiv.org/pdf/1808.05969.pdf),
+#   참고 논문·표준: Papadakis et al. 2019 "Mutation Testing Advances" (DOI: 10.1016/bs.adcom.2018.03.015),
 #   Jia & Harman 2011 IEEE TSE, PEP 544, PEP 626, ISO/IEC 25010:2023 Maintainability (Testability).
 # [동작] 입력: 변이 후보·실행 결과·동치 개수·최소 합격 점수 →
 #   처리: effective_total = killed + timed_out + survived + uncovered(Papadakis 공식)로 점수 및 verdict(PASS/FAIL) 산출 →
@@ -200,5 +200,5 @@ def assemble_mutation_report(  # ---- 1
 # ======== 노트 ========
 # 1 Sound Papadakis 변이 점수 분모
 #   설명: 커버리지 가지치기(UNCOVERED_SKIP)는 실행 생략 최적화일 뿐이며 미테스트 변이는 생존과 동일하게 분모에 포함해 0%-커버리지 100% 위양성을 차단한다.
-#   관련: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf), Jia & Harman 2011 IEEE TSE, tests/test_quality_gates_mutation.py
+#   관련: Papadakis et al. 2019 (DOI: 10.1016/bs.adcom.2018.03.015), Jia & Harman 2011 IEEE TSE, tests/test_quality_gates_mutation.py
 #   개념: Mutation Score 건전성 · 커버리지 가지치기

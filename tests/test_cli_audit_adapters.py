@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] cli_audit/resolver.py(50%), cli_audit/cli.py(59%), cli_audit/probe.py(미게이트)의 핵심 보안·경계 가드
 #   (명시적 HOME/PATH 격리, PATH 진단, --jobs/--max-output-bytes/--timeout/--no-pty 검증, OOM 오버플로 크래시 탐지,
@@ -13,8 +13,7 @@
 #   고속 인프로세스 단위 테스트로 3종 어댑터의 Mutation Score >= 85%를 보장한다.
 #   참고 도서: 유닛 테스팅 단위 테스트(Vladimir Khorikov), 레거시코드활용전략(Michael Feathers — Seams),
 #   테스트 주도 개발(Kent Beck), 만들면서 배우는 클린아키텍처(Driven/Driving Adapters).
-#   참고 논문·표준: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf),
-#   ISO/IEC/IEEE 29119-4, ISTQB CTFL v4.0.1 §4.2.2, POSIX.1-2024 §12.2.
+#   참고 표준: ISO/IEC/IEEE 29119-4, ISTQB CTFL v4.0.1 §4.2.2, POSIX.1-2024 §12.2.
 # [동작] 입력: 격리 임시 디렉터리·명시 env 매핑·모의 오디터/스트림 및 소형 서브프로세스 →
 #   처리: PathExecutableResolver, cli.py 파서/검증/실행기, SubprocessProber/_StreamAccumulator 전 분기 단언 →
 #   출력: 전 케이스 통과 시 exit 0

@@ -5,15 +5,14 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] quality_gates/fitness*.py(33.64%~53.23%)에서 래칫 검증·덮어쓰기·순서 독립성·구 포맷 호환,
 #   strict=False WARN 판정, target_python=3.10 분기, FF-01~FF-07 경계값 및 가드 변이가 생존했다.
 #   고속 인프로세스 직접 단위 테스트로 전 피트니스 모듈 >= 85% Mutation Score를 달성한다.
 #   참고 도서: Building Evolutionary Architectures 2nd Ed.(Neal Ford 외), 유닛 테스팅 단위 테스트(Vladimir Khorikov),
 #   레거시코드활용전략(Michael Feathers).
-#   참고 논문·표준: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf),
-#   PEP 604, ISO/IEC/IEEE 29119-4:2021, ISTQB CTFL v4.0.1.
+#   참고 표준: PEP 604, ISO/IEC/IEEE 29119-4:2021, ISTQB CTFL v4.0.1.
 # [동작] 입력: 합성 Python AST 소스, FitnessThresholds, FitnessViolation, 베이스라인 JSON 파일 →
 #   처리: ratchet/models/fitness/render/metrics/graph/py39 7개 모듈의 모든 분기·경계·오류 경로를 직접 단언 →
 #   출력: 전 케이스 통과 시 exit 0

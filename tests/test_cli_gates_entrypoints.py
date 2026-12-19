@@ -5,14 +5,13 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-19'
 # ---
 # [왜] arch-fitness.py(41.18%)와 mut-audit.py(55.26%)가 FAIL 시 exit 0 반환, --no-naming/--no-coverage-guided 반전,
 #   --workers 상하한 삭제, --update-baseline 가드 삭제 변이를 통과시키고 있었다.
 #   고속 인프로세스 단위 테스트로 두 CLI 게이트 진입점의 Mutation Score >= 85%를 보장한다.
 #   참고 도서: 테스트 주도 개발(Kent Beck), 유닛 테스팅 단위 테스트(Vladimir Khorikov), 레거시코드활용전략(Michael Feathers).
-#   참고 논문·표준: Papadakis et al. 2019 (https://arxiv.org/pdf/1808.05969.pdf),
-#   ISO/IEC/IEEE 29119-4:2021, ISTQB CTFL v4.0.1 §4.3, POSIX.1-2024 §12.2.
+#   참고 표준: ISO/IEC/IEEE 29119-4:2021, ISTQB CTFL v4.0.1 §4.3, POSIX.1-2024 §12.2.
 # [동작] 입력: arch-fitness.py 및 mut-audit.py 동적 적재 모듈, 임시 저장소, 모의 리포트 →
 #   처리: 인자 경계 검증, 임계값/플래그 조립, 래칫 갱신 가드, JSON/텍스트 출력, PASS/FAIL/ERROR 종료 코드 단언 →
 #   출력: 전 케이스 통과 시 exit 0
