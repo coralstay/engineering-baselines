@@ -5,7 +5,7 @@ authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
 created_date: '2026-12-10'
-updated_date: '2026-12-12'
+updated_date: '2026-12-19'
 ---
 
 # engineering-baselines
@@ -19,6 +19,27 @@ updated_date: '2026-12-12'
 ---
 
 ## 1. 설계 결정 (`Why · How · Verify · Limit`)
+
+```mermaid
+flowchart LR
+    Cat["catalog/bin-cli-catalog.json<br/>단일 정본 명령줄 카탈로그"] --> Audit["cli-audit.py<br/>CLI-01~CLI-09 블랙박스 계약 감사"]
+    Cat --> Matrix["cli-matrix.py<br/>매 턴 실행 스냅샷 계측"]
+    Code["저장소 소스 코드"] --> Gates["arch-fitness.py (FF-01~FF-08)<br/>mut-audit.py (AST 변이 테스트)"]
+```
+
+### 저장소 구조
+
+```text
+engineering-baselines/
+├── cli-audit.py · cli_audit/         # CLI-01~CLI-09 블랙박스 계약 감사기
+├── cli-catalog.py · cli_catalog/     # ~/githubs/bin 카탈로그 검증기
+├── cli-matrix.py · cli_matrix/       # 실험 2 매 턴 명령줄 실행 매트릭스 기록기
+├── arch-fitness.py · quality_gates/  # FF-01~FF-08 아키텍처 피트니스 함수 검사기
+├── mut-audit.py                      # 무의존성 추상 구문 트리(AST) 변이 테스트 엔진
+├── catalog/                          # bin-cli-catalog.json 단일 정본
+├── docs/                             # CLI 표준 10선 · 실험 1·2 공통 평가 루브릭 · docsync 원장
+└── experiments/                      # 파일럿 계측 데이터 및 리포트
+```
 
 | 항목 | 내용 |
 | :--- | :--- |
