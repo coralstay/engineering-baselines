@@ -418,6 +418,55 @@ class CliAuditCoreContractTests(unittest.TestCase):
         cancelled_report = auditor.audit_target("alias-tool", AuditConfig(), cancel_event=ReadOnlyCancelToken(True))
         self.assertEqual(cancelled_report.checks[0].detail, "Probe cancelled")
 
+    def test_contract_auditor_target_pipe_probes_and_broken_pipe_gate(self) -> None:
+        envelope = '{"schema_version":1,"tool":"pipe-tool","command":"status","verdict":"PASS","summary":{},"items":[]}\n'
+        resolver = FakeResolver({"pipe-tool": ResolvedExecutable("/bin/pipe-tool", "/bin/pipe-tool", None)})
+        outcomes: dict[tuple[tuple[str, ...], bool], ProbeOutcome] = {
+            (("--help",), False): ProbeOutcome(0, "Usage: pipe-tool\n", ""),
+            (("--version",), False): ProbeOutcome(0, "pipe-tool 1.0.0\n", ""),
+            (("--__cli_audit_invalid_flag__",), False): ProbeOutcome(2, "", "bad"),
+            (("status", "--json"), False): ProbeOutcome(1, envelope, ""),
+            (("--help",), True): ProbeOutcome(141, "", ""),
+            (("status", "--json"), True): ProbeOutcome(1, "", ""),
+        }
+        recorded_closed: list[tuple[str, ...]] = []
+
+        class _CloseAwareProber:
+            def probe(self, request: ProbeRequest, cancel_event: CancellationToken | None = None) -> ProbeOutcome:
+                del cancel_event
+                if request.close_stdout:
+                    recorded_closed.append(request.probe_arguments)
+                return outcomes[(request.probe_arguments, request.close_stdout)]
+
+        auditor = ContractAuditor(resolver, _CloseAwareProber())
+        config = AuditConfig(
+            target_pipe_probes=(("other-tool", ("other",)), ("pipe-tool", ("status", "--json"))),
+            check_broken_pipe=True,
+        )
+        # Normal pipe exit 1 is allowed on closed-stdout probe alongside 141/-13
+        report_nonzero = auditor.audit_target("pipe-tool", config)
+        checks_nonzero = {check.rule_id: check.status for check in report_nonzero.checks}
+        self.assertEqual((checks_nonzero["CLI-06"], checks_nonzero["CLI-09"]), ("PASS", "PASS"))
+        self.assertEqual(recorded_closed, [("--help",), ("status", "--json")])
+
+        # Normal pipe exit 0 must NOT allow exit 0 on closed-stdout probe; -13 must pass
+        outcomes[(("status", "--json"), False)] = ProbeOutcome(0, envelope, "")
+        outcomes[(("status", "--json"), True)] = ProbeOutcome(0, "", "")
+        report_zero_fail = auditor.audit_target("pipe-tool", config)
+        self.assertEqual({check.rule_id: check.status for check in report_zero_fail.checks}["CLI-09"], "FAIL")
+
+        outcomes[(("--help",), True)] = ProbeOutcome(-13, "", "")
+        outcomes[(("status", "--json"), True)] = ProbeOutcome(-13, "", "")
+        report_sigpipe = auditor.audit_target("pipe-tool", config)
+        self.assertEqual({check.rule_id: check.status for check in report_sigpipe.checks}["CLI-09"], "PASS")
+
+        # Failing --help broken-pipe must stop early without probing pipe args
+        recorded_closed.clear()
+        outcomes[(("--help",), True)] = ProbeOutcome(2, "", "")
+        report_early_stop = auditor.audit_target("pipe-tool", config)
+        self.assertEqual({check.rule_id: check.status for check in report_early_stop.checks}["CLI-09"], "FAIL")
+        self.assertEqual(recorded_closed, [("--help",)])
+
     def test_sanitize_preview_timeout_and_raw_escape_merge(self) -> None:
         self.assertEqual(format_timeout_seconds(0.1), "0.1s")
         self.assertEqual(format_timeout_seconds(0.25), "0.25s")
