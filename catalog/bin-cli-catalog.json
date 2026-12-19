@@ -272,9 +272,9 @@
       "entrypoint": "docsync.py",
       "language": "python",
       "domain": "governance",
-      "summary": "외부 의존성 없는 오프라인 결정론적 다중 저장소 문서일치·단일 사실 원장·마커 슬롯·주장 린트·SVG 배지·.legacy 아카이브 엔진",
-      "usage": "docsync {status,sync,check,lint,badges,hub,archive-legacy,schema} [path] [--format text|json|ndjson] [--json] [--strict]",
-      "subcommands": ["status", "sync", "check", "lint", "badges", "hub", "archive-legacy", "schema"],
+      "summary": "외부 의존성 없는 오프라인 결정론적 프로젝트 유형별 문서 매트릭스·README 5단 포맷 검증·스캐폴딩·구조화 원시 사실 원장·SVG 배지 엔진",
+      "usage": "docsync {status,sync,check,lint,scaffold,badges,hub,archive-legacy,schema} [path] [--format text|json|ndjson] [--json] [--strict]",
+      "subcommands": ["status", "sync", "check", "lint", "scaffold", "badges", "hub", "archive-legacy", "schema"],
       "formats": ["text", "json", "ndjson"],
       "stdin_flag": null,
       "stdin_types": ["none"],
@@ -282,6 +282,7 @@
       "pipe_probe": "status {repo} --json",
       "examples": [
         "docsync status . --json",
+        "docsync scaffold . --json",
         "docsync check . --strict --json",
         "docsync hub . --workspace-root .. --check --json"
       ],
