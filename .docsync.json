@@ -15,6 +15,8 @@
     "check_format_spec": true
   },
   "live_code": {
-    "pyproject_path": "pyproject.toml"
+    "pyproject_files": [
+      "pyproject.toml"
+    ]
   }
 }
