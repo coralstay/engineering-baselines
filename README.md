@@ -1,7 +1,7 @@
 ---
 title: engineering-baselines
-description: CLI 표준 10선 · Agent-Ergonomic CLI 규격 및 무의존성 품질 게이트 도구(cli-audit · mut-audit · arch-fitness)
-authors: [coralstay]
+description: CLI 표준 10선 · Agent-Ergonomic CLI 규격 및 무의존성 품질 게이트 도구(cli-audit · cli-catalog · cli-matrix · mut-audit · arch-fitness)
+authors: [coralstay, ai-antigravity]
 license: AGPL-3.0-only
 status: draft
 created_date: '2026-12-10'
@@ -10,137 +10,99 @@ updated_date: '2026-12-19'
 
 # engineering-baselines
 
-사람·파이프·CI·AI 코딩 에이전트가 함께 쓰는 **CLI 표준 10선**과 **Agent-Ergonomic CLI 규격**을 정리하고, 실제 CLI 실행 파일의 블랙박스 계약을 기계적으로 감사하는 **`cli-audit`** 및 무의존성 품질 게이트 CLI(**`mut-audit.py`**, **`arch-fitness.py`**)를 관리하는 저장소입니다.
-
-> **3대 공학 표준 원서 저장소 분리 안내**
-> - **`SWEBOK® Guide V4.0a` · `PMBOK® Guide 8th Edition` · `Software Testing` 국제 표준(`ISO 29119` · `ISTQB CTFL v4.0.1 / CT-AI v2.0` · `IEEE 1012-2024` · `OWASP ASVS v5.0.0`)** 원서와 기준서는 전용 저장소 **[`coralstay/engineering-standards`](https://github.com/coralstay/engineering-standards)** 로 분리 관리합니다.
-> - 요구사항 공학 표준(`ISO/IEC/IEEE 29148` · `EARS` · `RTM`)과 `req-lint`는 **[`coralstay/requirements-engineering`](https://github.com/coralstay/requirements-engineering)** 에서 관리합니다.
-
----
-
-## 1. 설계 결정 (`Why · How · Verify · Limit`)
-
-| 항목 | 내용 |
-| :--- | :--- |
-| **1. 왜 필요한가 (`Why`)** | 워크스페이스(`~/githubs/bin/*`, 58종)에 자체 CLI 도구가 늘어나면서 `--help`, `--version`, `NO_COLOR`, 비-TTY 안전성, 오류 종료 코드, `--json` 출력 같은 기본 인터페이스 계약과 코드 품질(변이 점수·아키텍처 결합도·Py3.9 호환성)이 도구마다 어긋나는 드리프트가 발생합니다. 업계 표준 10선과 자동 블랙박스/정적/변이 품질 게이트로 품질 바닥선을 고정합니다. |
-| **2. 어떻게 동작하는가 (`How`)** | ① **CLI 표준 규격서 (`docs/cli-standards/`, `templates/`)**: POSIX.1-2024 §12.2 · GNU CLI · `clig.dev` · 12-Factor CLI · XDG · `NO_COLOR`/`FORCE_COLOR` · BSD `sysexits(3)` · RFC 2119/8174 · SemVer/Conventional Commits · Agent-Ergonomic CLI 규격(`AE-01~AE-08`)과 배포 전 체크리스트를 정의합니다.<br>② **블랙박스 CLI 감사기 (`cli-audit.py` + `cli_audit/` 7모듈)**: 시스템 Python 3.9+ 표준 라이브러리만으로 대상 CLI를 비대화형(`stdin=DEVNULL`, PTY/PIPE 선택) 실행해 `CLI-01 ~ CLI-09`를 판정하고 사람용 표 또는 RFC 8259 `--json` 리포트를 출력합니다(`~/githubs/bin/cli-audit` 심볼릭 링크 제공).<br>③ **저장소 로컬 품질 게이트 (`mut-audit.py`, `arch-fitness.py`, `quality_gates/` 4모듈)**: 외부 의존성 없이 AST Mutation Testing(TCE · 커버리지 가지치기 · Shadow/MetaPath 격리)과 Neal Ford Architectural Fitness Functions(`FF-01 ~ FF-08` · Tarjan SCC · 래칫 베이스라인)를 실행합니다. |
-| **3. 무엇으로 확인하는가 (`Verify`)** | • `/usr/bin/python3 -B -m unittest discover -s tests -v` (Python 3.9.6 호환 전수 통과)<br>• `python3 -B -m unittest discover -s tests -v` 및 `pytest -p no:cacheprovider` (단위 + Hypothesis PBT + 고급 품질 게이트 7종 전수 통과)<br>• `./arch-fitness.py --strict cli-audit.py mut-audit.py arch-fitness.py cli_audit quality_gates` (0건)<br>• `ruff check .`, `source-header lint --strict .` (`0건`) 및 `./cli-audit.py --strict ./cli-audit.py ./mut-audit.py ./arch-fitness.py` 자기 감사 통과 |
-| **4. 적용 경계 및 한계 (`Limit`)** | • `cli-audit`은 부작용 없는 읽기 전용 프로브(`--help`, `--version`, 미지원 플래그)만 호출합니다. 쓰기 서브커맨드의 `--dry-run`·멱등성·도메인 출력 정확성은 각 도구 자체 테스트 책임입니다.<br>• `mut-audit.py`와 `arch-fitness.py`는 저장소 로컬 진입점으로 제공되며(`~/githubs/bin/` 전역 심볼릭 링크는 별도 `bin`/`dev-toolchain` 등록 대상), 정적 AST 범위 밖의 동적 임포트나 비결정적 I/O 테스트는 각 도구별 격리 픽스처가 필요합니다. |
+- **소개**: 사람·파이프·지속적 통합·코딩 에이전트가 함께 쓰는 명령줄 인터페이스 표준 10선과 에이전트 친화 규격을 정본으로 정의하고, 블랙박스 계약 감사기(`cli-audit`)·단일 정본 카탈로그 조회기(`cli-catalog`)·매 턴 실행 매트릭스 기록기(`cli-matrix`)·무의존성 품질 게이트(`arch-fitness.py`·`mut-audit.py`)를 제공하는 저장소입니다.
+- **실측 · 특징**: 시스템 Python 3.9 이상 표준 라이브러리 전용, [`catalog/bin-cli-catalog.json`](catalog/bin-cli-catalog.json) 78종(자체 19 · 오픈소스 39 · 내장 20) 등록, 블랙박스 규칙 `CLI-01`~`CLI-09` 및 아키텍처 피트니스 `FF-01`~`FF-08` · 추상 구문 트리 변이 테스트 내장, [`docs/pilot-matrix-sample.md`](docs/pilot-matrix-sample.md) 57턴·1,901회 실측 표본 확보.
+- **설치 · CLI**: `~/githubs/bin/cli-audit` · `~/githubs/bin/cli-catalog` · `~/githubs/bin/cli-matrix` (전역 심볼릭 링크) · `./arch-fitness.py` · `./mut-audit.py` (로컬 게이트) · [JSON Schema 계약 (`schemas/`)](schemas/)
+- **설계 · 운영 문서**: [상세 아키텍처 · 운영 가이드 (`docs/GUIDE.md`)](docs/GUIDE.md) · [통합 도움말 · 입출력 계약 (`03-unified-help-and-io-spec.md`)](docs/cli-standards/03-unified-help-and-io-spec.md) · [에이전트 규격 · 보안 경계 (`02-agent-ergonomic-cli-spec.md`)](docs/cli-standards/02-agent-ergonomic-cli-spec.md) · [전체 문서 (`docs/`)](docs/)
+- **실측 · 근거**: [기계 실측 검증 리포트 (`VERIFICATION.md`)](docs/docsync/VERIFICATION.md) · [공식 CLI 표준 10선 (`01-canonical-cli-standards.md`)](docs/cli-standards/01-canonical-cli-standards.md) · [실험 1·2 공통 평가 루브릭 (`experiment-rubric.md`)](docs/experiment-rubric.md) · [파일럿 실측 리포트 (`pilot-matrix-sample.md`)](docs/pilot-matrix-sample.md)
 
 ---
 
-## 시스템 아키텍처 및 저장소 구조
+## 1. 핵심 구조
 
 ```mermaid
 flowchart LR
-    Cat["catalog/bin-cli-catalog.json<br/>단일 정본 명령줄 카탈로그"] --> Audit["cli-audit.py<br/>CLI-01~CLI-09 블랙박스 계약 감사"]
-    Cat --> Matrix["cli-matrix.py<br/>매 턴 실행 스냅샷 계측"]
-    Code["저장소 소스 코드"] --> Gates["arch-fitness.py (FF-01~FF-08)<br/>mut-audit.py (AST 변이 테스트)"]
+    Cat["catalog/bin-cli-catalog.json<br/>단일 정본 명령줄 카탈로그 (78종)"] --> Audit["cli-audit.py<br/>CLI-01~CLI-09 블랙박스 계약 감사"]
+    Cat --> Catalog["cli-catalog.py<br/>목록 · 파이프 · 스키마 검증"]
+    Cat --> Matrix["cli-matrix.py<br/>매 턴 실행 스냅샷 · 6축 루브릭"]
+    Code["저장소 Python 소스 코드"] --> Gates["arch-fitness.py (FF-01~FF-08)<br/>mut-audit.py (추상 구문 트리 변이)"]
 ```
+
+블랙박스 감사기 `cli-audit`은 아래 9개 계약 규칙을 검증하며, 상세 옵션·설계 결정(`Why · How · Verify · Limit`)·로컬 품질 게이트 사용법은 [`docs/GUIDE.md`](docs/GUIDE.md)에 정리되어 있습니다.
+
+| 규칙 ID | 수준 | 검사 내용 | 근거 문서 · 스키마 |
+| :--- | :-: | :--- | :--- |
+| **`CLI-01`** | `MUST` | `--help` 호출 시 종료 코드 `0`과 비어 있지 않은 `stdout` 출력(미처리 크래시 0건) | [`01-canonical-cli-standards.md`](docs/cli-standards/01-canonical-cli-standards.md) |
+| **`CLI-02`** | `SHOULD` | `--version` 호출 시 종료 코드 `0`과 비어 있지 않은 버전 출력(크래시·시그널 종료는 `MUST FAIL`) | [`01-canonical-cli-standards.md`](docs/cli-standards/01-canonical-cli-standards.md) |
+| **`CLI-03`** | `MUST` | `NO_COLOR=1` 환경에서 PTY `--help` 및 미지원 플래그 `stdout`·`stderr` 모두 ECMA-48/C1 이스케이프 `0`건 | [`01-canonical-cli-standards.md`](docs/cli-standards/01-canonical-cli-standards.md) |
+| **`CLI-04`** | `MUST` | 알 수 없는 플래그(`--__cli_audit_invalid_flag__`) 전달 시 정상 비-0 종료 코드(126/127/128+N 제외) 및 미처리 크래시 미노출 | [`02-agent-ergonomic-cli-spec.md`](docs/cli-standards/02-agent-ergonomic-cli-spec.md) |
+| **`CLI-05`** | `MUST` | 대상 명령이 `PATH` 또는 파일 경로로 해석되며 실행 권한(`X_OK`) 보유 | [`02-agent-ergonomic-cli-spec.md`](docs/cli-standards/02-agent-ergonomic-cli-spec.md) |
+| **`CLI-06`** | `MUST` | `--pipe-probe`/`--catalog` 실행 시 `stdout`이 유효한 `RFC 8259 JSON`/`NDJSON` 봉투이며 제어문자 오염 `0`건 | [`02-agent-ergonomic-cli-spec.md`](docs/cli-standards/02-agent-ergonomic-cli-spec.md) |
+| **`CLI-07`** | `MUST` | 파이프 출력이 [`cli-envelope.v1.schema.json`](schemas/cli-envelope.v1.schema.json) 또는 [`cli-ndjson-record.v1.schema.json`](schemas/cli-ndjson-record.v1.schema.json) 6필드 스키마에 합치 | [`03-unified-help-and-io-spec.md`](docs/cli-standards/03-unified-help-and-io-spec.md) |
+| **`CLI-08`** | `SHOULD` | `--help-contract` 지정 시 표준 6절 도움말(`Usage`·`Examples`·`Options`·`Exit Codes`) 및 장식 배너 `0`건 검증 | [`03-unified-help-and-io-spec.md`](docs/cli-standards/03-unified-help-and-io-spec.md) |
+| **`CLI-09`** | `MUST` | `--broken-pipe` 지정 시 닫힌 `stdout` 파이프(`SIGPIPE`)를 `BrokenPipeError` 트레이스백 없이 종료 코드 `141`로 정상 처리 | [`03-unified-help-and-io-spec.md`](docs/cli-standards/03-unified-help-and-io-spec.md) |
+
+---
+
+## 2. 저장소 구조
 
 ```text
 engineering-baselines/
-├── cli-audit.py · cli_audit/         # CLI-01~CLI-09 블랙박스 계약 감사기
-├── cli-catalog.py · cli_catalog/     # ~/githubs/bin 카탈로그 검증기
-├── cli-matrix.py · cli_matrix/       # 실험 2 매 턴 명령줄 실행 매트릭스 기록기
-├── arch-fitness.py · quality_gates/  # FF-01~FF-08 아키텍처 피트니스 함수 검사기
-├── mut-audit.py                      # 무의존성 추상 구문 트리(AST) 변이 테스트 엔진
-├── catalog/                          # bin-cli-catalog.json 단일 정본
-├── docs/                             # CLI 표준 10선 · 실험 1·2 공통 평가 루브릭 · docsync 원장
-└── experiments/                      # 파일럿 계측 데이터 및 리포트
+├── cli-audit.py · cli_audit/         # CLI-01~CLI-09 블랙박스 계약 감사기 (9개 모듈)
+├── cli-catalog.py · cli_catalog/     # ~/githubs/bin 카탈로그 조회·검증기 (4개 모듈)
+├── cli-matrix.py · cli_matrix/       # 실험 1·2 매 턴 실행 매트릭스·루브릭 채점기 (5개 모듈)
+├── arch-fitness.py · mut-audit.py    # 아키텍처 피트니스(FF-01~FF-08) · AST 변이 테스트 진입점
+├── quality_gates/ · cli_runtime.py   # 무의존성 품질 게이트 엔진(18개 모듈) · 공유 런타임 가드
+├── catalog/                          # bin-cli-catalog.json 단일 정본 (78종)
+├── schemas/                          # JSON Schema 2020-12 계약 5종 (envelope·ndjson·error·catalog·snapshot)
+├── templates/                        # 신규 CLI 릴리스·계약 점검 체크리스트
+├── docs/                             # GUIDE.md · CLI 표준 10선 · 실험 루브릭 · 파일럿 리포트 · docsync 원장
+├── experiments/                      # 로컬 격리 파일럿 계측 원시 스냅샷
+└── tests/                            # Python 3.9+ 단위 · 속성 기반 · 장애 주입 · 파이프 격리 테스트 스위트
 ```
 
 ---
 
-## 2. 문서 구성 및 공식 CLI 표준 10선
-
-- **공식 출처**:
-  [POSIX.1-2024 §12.2](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html) ·
-  [GNU CLI Standards](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) ·
-  [clig.dev](https://clig.dev/) ·
-  [12-Factor CLI Apps](https://medium.com/@jdxcode/12-factor-cli-apps-dd3c227a0e46) ([12factor.net](https://12factor.net/)) ·
-  [XDG Base Directory](https://specifications.freedesktop.org/basedir/latest/) ·
-  [NO_COLOR](https://no-color.org/) ·
-  [FORCE_COLOR](https://force-color.org/) ·
-  [FreeBSD sysexits(3)](https://man.freebsd.org/cgi/man.cgi?query=sysexits) ·
-  [RFC 2119](https://www.rfc-editor.org/info/rfc2119/) / [RFC 8174](https://www.rfc-editor.org/info/rfc8174/) ·
-  [SemVer 2.0.0](https://semver.org/) ·
-  [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) ·
-  [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)
-- [docs/cli-standards/01-canonical-cli-standards.md](docs/cli-standards/01-canonical-cli-standards.md) — CLI 표준·가이드라인 10선 비교 및 `MUST`/`SHOULD` 계약
-- [docs/cli-standards/02-agent-ergonomic-cli-spec.md](docs/cli-standards/02-agent-ergonomic-cli-spec.md) — AI 코딩 에이전트 친화 CLI 규격 (`AE-01` ~ `AE-09`)
-- [docs/cli-standards/03-unified-help-and-io-spec.md](docs/cli-standards/03-unified-help-and-io-spec.md) — 통합 6절 도움말 · 공통 동사/옵션 · `JSON Schema 2020-12` 입출력 및 파이프 타입 규격
-- [catalog/bin-cli-catalog.json](catalog/bin-cli-catalog.json) — `~/githubs/bin` 58종 명령 선언적 단일 정본 카탈로그
-- [`schemas/`](schemas/) — `cli-envelope.v1`, `cli-ndjson-record.v1`, `cli-error.v1`, `cli-catalog.v1` JSON Schema 2020-12 4종
-- [templates/cli-contract-checklist-template.md](templates/cli-contract-checklist-template.md) — 신규 CLI 배포 전 계약 점검 체크리스트
-
----
-
-## 3. CLI 도구 사용법
-
-### 3.1 `cli-audit` (`~/githubs/bin/cli-audit`, `cli_audit/` 7모듈)
-
-외부 패키지 없이 시스템 Python 3.9+ 표준 라이브러리로 실행됩니다.
+## 3. 빠른 시작
 
 ```bash
-# 단일 CLI 감사 (MUST 실패 시 exit 1, SHOULD 경고는 통과)
-cli-audit req-lint
-
-# 여러 CLI 동시 감사 + 엄격 모드(WARN도 실패 처리)
-cli-audit cli-audit req-lint doctree source-header --strict
-
-# 에이전트/CI 파이프라인용 JSON 출력 + 병렬 실행
+# 블랙박스 CLI 계약 감사 및 카탈로그 파이프 합성 검증
 cli-audit ./cli-audit.py ./mut-audit.py ./arch-fitness.py --strict --json --jobs 4
-```
-
-| 규칙 ID | 수준 | 검사 내용 |
-| :--- | :-: | :--- |
-| **`CLI-01`** | `MUST` | `--help` 호출 시 종료 코드 `0`과 비어 있지 않은 `stdout` 출력(미처리 크래시 0건) |
-| **`CLI-02`** | `SHOULD` | `--version` 호출 시 종료 코드 `0`과 비어 있지 않은 버전 출력(크래시·시그널 종료는 `MUST FAIL`) |
-| **`CLI-03`** | `MUST` | `NO_COLOR=1` 환경에서 PTY `--help` 및 미지원 플래그 `stdout`·`stderr` 모두 ECMA-48/C1 이스케이프 `0`건 |
-| **`CLI-04`** | `MUST` | 알 수 없는 플래그(`--__cli_audit_invalid_flag__`) 전달 시 정상 비-0 종료 코드(126/127/128+N 제외) 및 미처리 크래시 미노출 |
-| **`CLI-05`** | `MUST` | 대상 명령이 `PATH` 또는 파일 경로로 해석되며 실행 권한(`X_OK`) 보유 |
-| **`CLI-06`** | `MUST` | `--pipe-probe`/`--catalog` 실행 시 `stdout`이 유효한 `RFC 8259 JSON`/`NDJSON` 봉투이며 제어문자 오염 `0`건 |
-| **`CLI-07`** | `MUST` | 파이프 출력이 `schemas/cli-envelope.v1.schema.json` 또는 `cli-ndjson-record.v1.schema.json` 6필드 스키마에 합치 |
-| **`CLI-08`** | `SHOULD` | `--help-contract` 지정 시 표준 6절 도움말(`Usage`·`Examples`·`Options`·`Exit Codes`) 및 장식 배너 `0`건 검증 |
-| **`CLI-09`** | `MUST` | `--broken-pipe` 지정 시 닫힌 `stdout` 파이프(`SIGPIPE`)를 `BrokenPipeError` 트레이스백 없이 종료 코드 `141`로 정상 처리 |
-
-### 3.2 `cli-catalog` (`~/githubs/bin/cli-catalog`, `cli_catalog/` 4모듈)
-
-`catalog/bin-cli-catalog.json` 단일 정본과 `schemas/*.schema.json`을 읽기 전용으로 조회·검증하는 얇은 카탈로그 명령입니다.
-
-```bash
-cli-catalog list --kind self
-cli-catalog show req-lint
-cli-catalog pipes work-order
-cli-catalog schema envelope
 cli-catalog verify --strict
 cli-catalog list --kind self --json | cli-audit --from-stdin --strict
-```
 
-### 3.3 `mut-audit.py` · `arch-fitness.py` (`quality_gates/` 4모듈, 저장소 로컬 실행)
-
-```bash
-# AST Mutation Testing (원본 디스크 0바이트 무수정, TCE + sys.settrace 커버리지 가지치기)
+# 매 턴 실행 매트릭스 채점 · 아키텍처 피트니스 · AST 변이 테스트
+cli-matrix capture --record-cmd "cli-catalog list --kind self --json | jq '.summary'" --json
+./arch-fitness.py --strict cli-audit.py mut-audit.py arch-fitness.py cli_audit quality_gates
 ./mut-audit.py cli_audit/rules.py --min-score 85 --workers 4 --json
 
-# Git diff 대상 라인만 변이 검사 (CWE-88 방어)
-./mut-audit.py cli_audit/rules.py --diff-only HEAD --timeout 30 --json
-
-# Neal Ford Architectural Fitness Functions (FF-01 ~ FF-07) 자기 검증
-./arch-fitness.py --strict cli-audit.py mut-audit.py arch-fitness.py cli_audit quality_gates
+# 고속 회귀 테스트 및 문서 정합성 검증
+python3 -B -m unittest tests/test_cli_matrix.py tests/test_cli_gates_entrypoints.py -v
+docsync check . --strict
 ```
 
 ---
 
-## 4. 검증 및 테스트
+## 4. 문서 지도
 
-```bash
-/usr/bin/python3 -B -m py_compile cli-audit.py mut-audit.py arch-fitness.py cli_audit/*.py quality_gates/*.py tests/*.py
-/usr/bin/python3 -B -m unittest discover -s tests -v
-python3 -B -m unittest discover -s tests -v
-./arch-fitness.py --strict cli-audit.py mut-audit.py arch-fitness.py cli_audit quality_gates
-./cli-audit.py --strict ./cli-audit.py ./mut-audit.py ./arch-fitness.py
-ruff check .
-source-header lint --strict .
-```
+| 문서 | 경로 | 내용 |
+| :--- | :--- | :--- |
+| **상세 아키텍처 · 운영 가이드** | [`docs/GUIDE.md`](docs/GUIDE.md) | `Why · How · Verify · Limit` 설계 결정, 모듈 구조, 전체 CLI 옵션·검증 명령, 공식 표준 10선 외부 출처 |
+| **공식 CLI 표준 10선 기준서** | [`docs/cli-standards/01-canonical-cli-standards.md`](docs/cli-standards/01-canonical-cli-standards.md) | POSIX·GNU·`clig.dev`·12-Factor·XDG·`NO_COLOR`·`sysexits(3)`·RFC 2119·SemVer `MUST`/`SHOULD` 계약 |
+| **에이전트 규격 · 보안 경계** | [`docs/cli-standards/02-agent-ergonomic-cli-spec.md`](docs/cli-standards/02-agent-ergonomic-cli-spec.md) | Agent-Ergonomic CLI 규격(`AE-01`~`AE-09`), 비대화형 안전성, `FF-08` 파이프 전용 통신 격리 |
+| **통합 도움말 · 입출력 계약** | [`docs/cli-standards/03-unified-help-and-io-spec.md`](docs/cli-standards/03-unified-help-and-io-spec.md) | 표준 6절 도움말(`CLI-08`), 공통 동사·옵션, `JSON Schema 2020-12` 봉투(`CLI-07`), `SIGPIPE` 규약(`CLI-09`) |
+| **실험 1·2 공통 평가 루브릭** | [`docs/experiment-rubric.md`](docs/experiment-rubric.md) | 단일 공통 6대 평가 축(0~3점 행동 앵커), 국제 표준·학술 원전 7종 명세, 반증·채택 기준 |
+| **파일럿 실측 리포트** | [`docs/pilot-matrix-sample.md`](docs/pilot-matrix-sample.md) | `cli-matrix` 57턴 · 1,901회 명령 호출 도그푸딩 매트릭스 및 루브릭 채점 표본 |
+| **기계 실측 검증 리포트** | [`docs/docsync/VERIFICATION.md`](docs/docsync/VERIFICATION.md) | `docsync` 단일 사실 원장(`facts.v1.json`) 기반 표준 검증 요약 |
+| **명령줄 카탈로그 단일 정본** | [`catalog/bin-cli-catalog.json`](catalog/bin-cli-catalog.json) | `~/githubs/bin` 횡단 78종 명령 메타데이터, 파이프 타입, 대표 파이프 조합식 |
+| **JSON Schema 계약 디렉터리** | [`schemas/`](schemas/) | `cli-envelope.v1`, `cli-ndjson-record.v1`, `cli-error.v1`, `cli-catalog.v1`, `cli-turn-snapshot.v1` |
+| **신규 CLI 점검 체크리스트** | [`templates/cli-contract-checklist-template.md`](templates/cli-contract-checklist-template.md) | 신규 명령줄 도구 배포 및 `~/githubs/bin/` 등록 전 계약 점검표 |
+| **전체 문서 디렉터리** | [`docs/`](docs/) | 상세 가이드, CLI 표준 3부작, 실험 루브릭, 파일럿 리포트, `docsync` 산출물 |
+
+---
+
+## 5. 적용 경계 및 라이선스
+
+- **검증 경계**: `cli-audit`은 부작용 없는 읽기 전용 프로브(`--help`, `--version`, 미지원 플래그, `--pipe-probe`, `--broken-pipe`)만 호출하므로 쓰기 서브커맨드의 `--dry-run`·멱등성·도메인 출력 정확성은 각 도구 자체 테스트로 검증해야 합니다. `mut-audit.py`와 `arch-fitness.py`는 저장소 로컬 진입점이며 정적 추상 구문 트리 범위 밖의 동적 임포트는 별도 격리 테스트 대상입니다.
+- **분리 관리 저장소**: 3대 공학 표준 원서(`SWEBOK V4.0a` · `PMBOK 8th` · `ISO 29119` · `ISTQB` · `IEEE 1012` · `OWASP ASVS v5.0.0`)는 [`coralstay/engineering-standards`](https://github.com/coralstay/engineering-standards)에서, 요구사항 공학 표준(`ISO/IEC/IEEE 29148` · `EARS` · `RTM`)과 `req-lint`는 [`coralstay/requirements-engineering`](https://github.com/coralstay/requirements-engineering)에서 관리합니다.
+- **라이선스**: 본 저장소는 `AGPL-3.0-only` 라이선스를 따릅니다([`LICENSE`](LICENSE)).

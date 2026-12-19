@@ -1,8 +1,6 @@
 {
   "license": "AGPL-3.0-only",
-  "live_code": {
-    "python": {}
-  },
+  "live_code": {},
   "overall_status": "PASS",
   "repository": "coralstay/engineering-baselines",
   "schema_version": 1,
