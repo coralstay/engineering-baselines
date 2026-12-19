@@ -31,7 +31,7 @@ from cli_matrix.collector import RawTurn
 from cli_matrix.parser import CatalogIndex, classify_pipeline_stages, parse_shell_pipelines
 
 VALID_ARMS: tuple[str, ...] = ("cli-only", "free-shell", "hooks-strict", "prompt-only", "pilot")
-VALID_AGENTS: tuple[str, ...] = ("antigravity", "claude", "claude-other", "codex", "unknown")
+VALID_AGENTS: tuple[str, ...] = ("antigravity", "claude", "codex", "unknown")
 MAX_SNAPSHOT_INPUT_BYTES = 2 * 1024 * 1024
 _REQUIRED_SNAPSHOT_KEYS: tuple[str, ...] = (
     "schema_version",

@@ -40,7 +40,7 @@
     },
     "agent": {
       "type": "string",
-      "enum": ["antigravity", "claude", "claude-other", "codex", "unknown"]
+      "enum": ["antigravity", "claude", "codex", "unknown"]
     },
     "session_id": {
       "type": "string",
