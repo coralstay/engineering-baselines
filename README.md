@@ -11,7 +11,7 @@ updated_date: '2026-12-20'
 # engineering-baselines
 
 - **소개**: 사람·파이프·지속적 통합·코딩 에이전트가 함께 쓰는 명령줄 인터페이스 표준 10선과 에이전트 친화 규격을 정본으로 정의하고, 블랙박스 계약 감사기(`cli-audit`)·단일 정본 카탈로그 조회기(`cli-catalog`)·매 턴 실행 매트릭스 기록기(`cli-matrix`)·무의존성 품질 게이트(`arch-fitness.py`·`mut-audit.py`)를 제공하는 저장소입니다.
-- **실측 · 특징**: 시스템 Python 3.9 이상 표준 라이브러리 전용, [`catalog/bin-cli-catalog.json`](catalog/bin-cli-catalog.json) 79종(자체 20 · 오픈소스 39 · 내장 20) 등록, 블랙박스 규칙 `CLI-01`~`CLI-09` 및 아키텍처 피트니스 `FF-01`~`FF-08` · 추상 구문 트리 변이 테스트 내장, [`docs/pilot-matrix-sample.md`](docs/pilot-matrix-sample.md) 57턴·1,901회 실측 표본 확보.
+- **실측 · 특징**: 시스템 Python 3.9 이상 표준 라이브러리 전용, [`catalog/bin-cli-catalog.json`](catalog/bin-cli-catalog.json) 80종(자체 21 · 오픈소스 39 · 내장 20) 등록, 블랙박스 규칙 `CLI-01`~`CLI-09` 및 아키텍처 피트니스 `FF-01`~`FF-08` · 추상 구문 트리 변이 테스트 내장, [`docs/pilot-matrix-sample.md`](docs/pilot-matrix-sample.md) 57턴·1,901회 실측 표본 확보.
 - **설치 · CLI**: `~/githubs/bin/cli-audit` · `~/githubs/bin/cli-catalog` · `~/githubs/bin/cli-matrix` (전역 심볼릭 링크) · `./arch-fitness.py` · `./mut-audit.py` (로컬 게이트) · [JSON Schema 계약 (`schemas/`)](schemas/)
 - **설계 · 운영 문서**: [상세 아키텍처 · 운영 가이드 (`docs/GUIDE.md`)](docs/GUIDE.md) · [통합 도움말 · 입출력 계약 (`03-unified-help-and-io-spec.md`)](docs/cli-standards/03-unified-help-and-io-spec.md) · [에이전트 규격 · 보안 경계 (`02-agent-ergonomic-cli-spec.md`)](docs/cli-standards/02-agent-ergonomic-cli-spec.md) · [전체 문서 (`docs/`)](docs/)
 - **실측 · 근거**: [기계 실측 검증 리포트 (`VERIFICATION.md`)](docs/docsync/VERIFICATION.md) · [공식 CLI 표준 10선 (`01-canonical-cli-standards.md`)](docs/cli-standards/01-canonical-cli-standards.md) · [실험 1·2 공통 평가 루브릭 (`experiment-rubric.md`)](docs/experiment-rubric.md) · [파일럿 실측 리포트 (`pilot-matrix-sample.md`)](docs/pilot-matrix-sample.md)
@@ -22,7 +22,7 @@ updated_date: '2026-12-20'
 
 ```mermaid
 flowchart LR
-    Cat["catalog/bin-cli-catalog.json<br/>단일 정본 명령줄 카탈로그 (79종)"] --> Audit["cli-audit.py<br/>CLI-01~CLI-09 블랙박스 계약 감사"]
+    Cat["catalog/bin-cli-catalog.json<br/>단일 정본 명령줄 카탈로그 (80종)"] --> Audit["cli-audit.py<br/>CLI-01~CLI-09 블랙박스 계약 감사"]
     Cat --> Catalog["cli-catalog.py<br/>목록 · 파이프 · 스키마 검증"]
     Cat --> Matrix["cli-matrix.py<br/>매 턴 실행 스냅샷 · 6축 루브릭"]
     Code["저장소 Python 소스 코드"] --> Gates["arch-fitness.py (FF-01~FF-08)<br/>mut-audit.py (추상 구문 트리 변이)"]
@@ -53,7 +53,7 @@ engineering-baselines/
 ├── cli-matrix.py · cli_matrix/       # 실험 1·2 매 턴 실행 매트릭스·루브릭 채점기 (5개 모듈)
 ├── arch-fitness.py · mut-audit.py    # 아키텍처 피트니스(FF-01~FF-08) · AST 변이 테스트 진입점
 ├── quality_gates/ · cli_runtime.py   # 무의존성 품질 게이트 엔진(18개 모듈) · 공유 런타임 가드
-├── catalog/                          # bin-cli-catalog.json 단일 정본 (78종)
+├── catalog/                          # bin-cli-catalog.json 단일 정본 (80종)
 ├── schemas/                          # JSON Schema 2020-12 계약 5종 (envelope·ndjson·error·catalog·snapshot)
 ├── templates/                        # 신규 CLI 릴리스·계약 점검 체크리스트
 ├── docs/                             # GUIDE.md · CLI 표준 10선 · 실험 루브릭 · 파일럿 리포트 · docsync 원장

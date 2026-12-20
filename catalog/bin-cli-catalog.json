@@ -289,6 +289,27 @@
       "migration_notes": "CLI-01~CLI-09 표준 신규 구현"
     },
     {
+      "cmd": "domain-refactor",
+      "kind": "self",
+      "repo": "dev-tools/domain-refactor",
+      "entrypoint": "domain-refactor.py",
+      "language": "python",
+      "domain": "governance",
+      "summary": "반례 주도 이중 진화 루프 기반 도메인 로직 리팩토링(Domain Refactoring) 보편 검증 명령줄 인터페이스",
+      "usage": "domain-refactor {init,probe,run,triage,check,evolve} [--format text|json|ndjson] [--json] [--strict]",
+      "subcommands": ["init", "probe", "run", "triage", "check", "evolve"],
+      "formats": ["text", "json", "ndjson"],
+      "stdin_flag": "--from-stdin",
+      "stdin_types": ["path-list"],
+      "stdout_types": ["audit-report", "status-report"],
+      "pipe_probe": "evolve {repo}/corpus --strict --json",
+      "examples": [
+        "domain-refactor probe /path/to/repo --json",
+        "domain-refactor evolve /path/to/corpus --strict --json"
+      ],
+      "migration_notes": "CLI-01~CLI-09 및 AE-01~AE-09 표준 신규 구현(도메인 리팩토링 이중 진화 루프 전용)"
+    },
+    {
       "cmd": "eng-standards",
       "kind": "self",
       "repo": "dev-tools/engineering-standards",
