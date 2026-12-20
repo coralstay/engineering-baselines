@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-10'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-20'
 # ---
 # [왜] cli-audit.py가 정상 CLI·규칙 위반 CLI(ANSI 누출·미처리 Traceback·--help 실패·--version 누락·미존재 명령·
 #   시그널 크래시·비정상 UTF-8·타임아웃 고아 프로세스·NaN/Inf 인자·유니코드/공백/상대경로)를 정확히 판정하고
@@ -22,6 +22,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import signal
 import stat
 import subprocess
 import sys
@@ -479,6 +480,7 @@ class CliAuditTestSuite(unittest.TestCase):
         self.assertEqual(tb_cli02["level"], "MUST", msg=payload["results"][1])
 
     def test_signal_crash_on_invalid_flag_fails_cli_04(self) -> None:
+        # Use non-core-dumping SIGTERM so live subprocess signal capture is verified without triggering macOS ReportCrash dialogs; SIGABRT (-6 / 134) is covered in test_cli_audit_core.py.
         script = make_executable_script(
             self.tmpdir,
             "signal-crash-cli",
@@ -490,7 +492,7 @@ class CliAuditTestSuite(unittest.TestCase):
                 "if '--version' in sys.argv:\n"
                 "    print('1.0.0')\n"
                 "    sys.exit(0)\n"
-                "os.kill(os.getpid(), signal.SIGABRT)\n"
+                "os.kill(os.getpid(), signal.SIGTERM)\n"
             ),
         )
         completed = run_cli_audit(str(script), "--json")
@@ -499,7 +501,8 @@ class CliAuditTestSuite(unittest.TestCase):
         cli04 = next(c for c in payload["results"][0]["checks"] if c["rule_id"] == "CLI-04")
         self.assertEqual(cli04["status"], "FAIL")
         self.assertLess(cli04["returncode"], 0)
-        self.assertIn("signal", cli04["detail"])
+        self.assertEqual(cli04["returncode"], -int(signal.SIGTERM))
+        self.assertIn(f"signal {int(signal.SIGTERM)}", cli04["detail"])
 
     def test_unicode_spaces_relative_and_dash_prefixed_paths(self) -> None:
         unicode_script = make_executable_script(

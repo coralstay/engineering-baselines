@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-12'
-# updated_date: '2026-12-12'
+# updated_date: '2026-12-20'
 # ---
 # [왜] cli_audit 도메인 핵심(rules, sanitize, render, models, resolver, cli-audit.py 파사드)의 모든 분기와
 #   Round 2~4 결함(포트 취소 계약, 파사드 3종 판정 역전 및 전체 공개 심볼, 다중 행 OSC/DCS 살균,
@@ -202,8 +202,10 @@ class CliAuditCoreContractTests(unittest.TestCase):
         self.assertEqual(evaluate_invalid_flag(2, "Traceback (most recent call last):\nErr", "", None).status, "FAIL")
         self.assertEqual(evaluate_invalid_flag(None, "", "", None).status, "FAIL")
 
+        sigabrt_direct = evaluate_invalid_flag(-6, "", "", None)
+        self.assertEqual(sigabrt_direct.status, "FAIL")
         self.assertIn("signal 1", evaluate_invalid_flag(-1, "", "", None).detail)
-        self.assertIn("signal 6", evaluate_invalid_flag(-6, "", "", None).detail)
+        self.assertIn("signal 6", sigabrt_direct.detail)
 
         zero_exit = evaluate_invalid_flag(0, "", "", None)
         self.assertEqual(zero_exit.status, "FAIL")
@@ -216,6 +218,9 @@ class CliAuditCoreContractTests(unittest.TestCase):
             self.assertIn(f"shell exit {shell_bad}", bad_result.detail)
 
         self.assertIn("shell signal 1", evaluate_invalid_flag(129, "", "", None).detail)
+        sigabrt_shell = evaluate_invalid_flag(134, "", "", None)
+        self.assertEqual(sigabrt_shell.status, "FAIL")
+        self.assertIn("shell signal 6", sigabrt_shell.detail)
         self.assertIn("shell signal 11", evaluate_invalid_flag(139, "", "", None).detail)
         self.assertEqual(evaluate_invalid_flag(128, "", "err", None).status, "PASS")
 
