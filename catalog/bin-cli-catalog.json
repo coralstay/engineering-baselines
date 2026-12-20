@@ -352,14 +352,14 @@
       "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
-      "cmd": "refactor-selector",
+      "cmd": "mechanical-refactor",
       "kind": "self",
-      "repo": "dev-tools/refactor-selector",
-      "entrypoint": "refactor-selector.py",
+      "repo": "dev-tools/mechanical-refactor",
+      "entrypoint": "mechanical-refactor.py",
       "language": "python",
       "domain": "governance",
-      "summary": "13개 언어·8개 프레임워크·PostgreSQL 단일 고정 순서 강제 기계적 리팩토링 전략 선택기·검증기",
-      "usage": "refactor-selector {preflight,catalog,scan,select,pg-plan,advise,verify,session} [--format text|json|ndjson] [--json] [--stateless] [--strict]",
+      "summary": "기계적 리팩토링(Mechanical Refactoring) 전용 13개 언어·8개 프레임워크·PostgreSQL 단일 고정 순서 강제 전략 선택·검증기 (도메인 리팩토링 제외)",
+      "usage": "mechanical-refactor {preflight,catalog,scan,select,pg-plan,advise,verify,session} [--format text|json|ndjson] [--json] [--stateless] [--strict]",
       "subcommands": ["preflight", "catalog", "scan", "select", "pg-plan", "advise", "verify", "session"],
       "formats": ["text", "json", "ndjson"],
       "stdin_flag": "--from-stdin",
@@ -367,10 +367,10 @@
       "stdout_types": ["audit-report", "status-report"],
       "pipe_probe": "catalog --json",
       "examples": [
-        "refactor-selector preflight /path/to/repo --run-baseline --json",
-        "refactor-selector scan /path/to/repo --stateless --json | refactor-selector select --from-stdin --stateless --json"
+        "mechanical-refactor preflight /path/to/repo --run-baseline --json",
+        "mechanical-refactor scan /path/to/repo --stateless --json | mechanical-refactor select --from-stdin --stateless --json"
       ],
-      "migration_notes": "CLI-01~CLI-09 및 AE-01~AE-09 표준 신규 구현"
+      "migration_notes": "CLI-01~CLI-09 및 AE-01~AE-09 표준 신규 구현(기계적 리팩토링 전용)"
     },
     {
       "cmd": "req-lint",
