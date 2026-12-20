@@ -334,7 +334,7 @@
       "cmd": "krayctl",
       "kind": "self",
       "repo": "dev-tools/ebpf-wire-to-code-tracer",
-      "entrypoint": "krayctl",
+      "entrypoint": "bin/kray",
       "language": "python",
       "domain": "tracing",
       "summary": "커널 eBPF L2 XDP~L7 Uprobe 나노초 지연 및 프로토콜 추적 컨트롤러",
