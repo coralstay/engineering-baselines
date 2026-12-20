@@ -352,6 +352,27 @@
       "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
+      "cmd": "refactor-selector",
+      "kind": "self",
+      "repo": "dev-tools/refactor-selector",
+      "entrypoint": "refactor-selector.py",
+      "language": "python",
+      "domain": "governance",
+      "summary": "13개 언어·8개 프레임워크·PostgreSQL 단일 고정 순서 강제 기계적 리팩토링 전략 선택기·검증기",
+      "usage": "refactor-selector {preflight,catalog,scan,select,pg-plan,advise,verify,session} [--format text|json|ndjson] [--json] [--stateless] [--strict]",
+      "subcommands": ["preflight", "catalog", "scan", "select", "pg-plan", "advise", "verify", "session"],
+      "formats": ["text", "json", "ndjson"],
+      "stdin_flag": "--from-stdin",
+      "stdin_types": ["path-list", "audit-report"],
+      "stdout_types": ["audit-report", "status-report"],
+      "pipe_probe": "catalog --json",
+      "examples": [
+        "refactor-selector preflight /path/to/repo --run-baseline --json",
+        "refactor-selector scan /path/to/repo --stateless --json | refactor-selector select --from-stdin --stateless --json"
+      ],
+      "migration_notes": "CLI-01~CLI-09 및 AE-01~AE-09 표준 신규 구현"
+    },
+    {
       "cmd": "req-lint",
       "kind": "self",
       "repo": "dev-tools/requirements-engineering",
