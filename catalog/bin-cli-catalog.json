@@ -289,27 +289,6 @@
       "migration_notes": "CLI-01~CLI-09 표준 신규 구현"
     },
     {
-      "cmd": "domain-refactor",
-      "kind": "self",
-      "repo": "dev-tools/domain-refactor",
-      "entrypoint": "domain-refactor.py",
-      "language": "python",
-      "domain": "governance",
-      "summary": "반례 주도 이중 진화 루프 기반 도메인 로직 리팩토링(Domain Refactoring) 보편 검증 명령줄 인터페이스",
-      "usage": "domain-refactor {init,probe,run,triage,check,evolve} [--format text|json|ndjson] [--json] [--strict]",
-      "subcommands": ["init", "probe", "run", "triage", "check", "evolve"],
-      "formats": ["text", "json", "ndjson"],
-      "stdin_flag": "--from-stdin",
-      "stdin_types": ["path-list"],
-      "stdout_types": ["audit-report", "status-report"],
-      "pipe_probe": "evolve {repo}/corpus --strict --json",
-      "examples": [
-        "domain-refactor probe /path/to/repo --json",
-        "domain-refactor evolve /path/to/corpus --strict --json"
-      ],
-      "migration_notes": "CLI-01~CLI-09 및 AE-01~AE-09 표준 신규 구현(도메인 리팩토링 이중 진화 루프 전용)"
-    },
-    {
       "cmd": "eng-standards",
       "kind": "self",
       "repo": "dev-tools/engineering-standards",
@@ -373,14 +352,35 @@
       "migration_notes": "CLI-01~CLI-09 준수 완료"
     },
     {
-      "cmd": "mechanical-refactor",
+      "cmd": "refactoring-domain",
       "kind": "self",
-      "repo": "dev-tools/mechanical-refactor",
-      "entrypoint": "mechanical-refactor.py",
+      "repo": "dev-tools/refactoring-domain",
+      "entrypoint": "refactoring-domain.py",
+      "language": "python",
+      "domain": "governance",
+      "summary": "반례 주도 이중 진화 루프 기반 도메인 로직 리팩토링(Domain Refactoring) 보편 검증 명령줄 인터페이스",
+      "usage": "refactoring-domain {init,probe,run,triage,check,evolve} [--format text|json|ndjson] [--json] [--strict]",
+      "subcommands": ["init", "probe", "run", "triage", "check", "evolve"],
+      "formats": ["text", "json", "ndjson"],
+      "stdin_flag": "--from-stdin",
+      "stdin_types": ["path-list"],
+      "stdout_types": ["audit-report", "status-report"],
+      "pipe_probe": "evolve {repo}/corpus --strict --json",
+      "examples": [
+        "refactoring-domain probe /path/to/repo --json",
+        "refactoring-domain evolve /path/to/corpus --strict --json"
+      ],
+      "migration_notes": "CLI-01~CLI-09 및 AE-01~AE-09 표준 신규 구현(도메인 리팩토링 이중 진화 루프 전용)"
+    },
+    {
+      "cmd": "refactoring-mechanical",
+      "kind": "self",
+      "repo": "dev-tools/refactoring-mechanical",
+      "entrypoint": "refactoring-mechanical.py",
       "language": "python",
       "domain": "governance",
       "summary": "기계적 리팩토링(Mechanical Refactoring) 전용 13개 언어·8개 프레임워크·PostgreSQL 단일 고정 순서 강제 전략 선택·검증기 (도메인 리팩토링 제외)",
-      "usage": "mechanical-refactor {preflight,catalog,scan,select,pg-plan,advise,verify,session} [--format text|json|ndjson] [--json] [--stateless] [--strict]",
+      "usage": "refactoring-mechanical {preflight,catalog,scan,select,pg-plan,advise,verify,session} [--format text|json|ndjson] [--json] [--stateless] [--strict]",
       "subcommands": ["preflight", "catalog", "scan", "select", "pg-plan", "advise", "verify", "session"],
       "formats": ["text", "json", "ndjson"],
       "stdin_flag": "--from-stdin",
@@ -388,8 +388,8 @@
       "stdout_types": ["audit-report", "status-report"],
       "pipe_probe": "catalog --json",
       "examples": [
-        "mechanical-refactor preflight /path/to/repo --run-baseline --json",
-        "mechanical-refactor scan /path/to/repo --stateless --json | mechanical-refactor select --from-stdin --stateless --json"
+        "refactoring-mechanical preflight /path/to/repo --run-baseline --json",
+        "refactoring-mechanical scan /path/to/repo --stateless --json | refactoring-mechanical select --from-stdin --stateless --json"
       ],
       "migration_notes": "CLI-01~CLI-09 및 AE-01~AE-09 표준 신규 구현(기계적 리팩토링 전용)"
     },
